@@ -7,6 +7,19 @@ Projeto independente, sem vínculo com o Inep, a Ebserh ou a FGV.
 
 **Ferramentas:** Python, SQL (DuckDB), Streamlit, Altair, Power BI (Power Query e DAX) e API da Claude.
 
+## Telas
+**Brasil:** quantos cursos há em cada conceito e como os tipos de instituição se comparam.
+
+![Tela Brasil: 73,4% de proficientes em 2026, número de cursos por conceito e distribuição por tipo de instituição](docs/imagens/brasil.png)
+
+**Meu curso:** o resultado oficial com a faixa provável, comparado com o Brasil.
+
+![Tela Meu curso: UFAM de Manaus, conceito 3, 67 de 99 concluintes proficientes e faixa provável de 58,0% a 76,1%](docs/imagens/curso.png)
+
+**Áreas:** estimativa de acertos por área da medicina, para saber o que olhar primeiro.
+
+![Tela Áreas: estimativa de acertos da UFAM em sete áreas, com faixa provável e média de comparação](docs/imagens/areas.png)
+
 ## O problema de dados que este projeto trata
 O arquivo de notas de 2026 mistura concluintes e alunos do 4º ano sem avisar quem é quem. Usado direto, ele indica
 47,9% de proficientes; o número oficial é 73,4%. O projeto separa os grupos pela data prevista de formatura, compara
