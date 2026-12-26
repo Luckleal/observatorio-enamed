@@ -1,0 +1,9 @@
+[theme]
+base = "light"
+primaryColor = "#1b64be"
+textColor = "#191919"
+headingFontSizes = ["1.9rem", "1.5rem", "1.25rem", "1.1rem", "1rem", "0.9rem"]
+[browser]
+gatherUsageStats = false
+[client]
+toolbarMode = "viewer"

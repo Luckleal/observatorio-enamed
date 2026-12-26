@@ -1,0 +1,260 @@
+// Cole tudo na "Exibição de consulta DAX". Clique em Executar para conferir e
+// depois em "Atualizar modelo" para gravar as medidas.
+DEFINE
+    // ---------- Resultado ----------
+    // Cada medida só responde para um ano por vez: somar 2025 com 2026 não faz sentido.
+    MEASURE '_Medidas'[Inscritos] =
+        IF(HASONEVALUE(fResultado[ano]), SUM(fResultado[qt_inscritos]))
+    MEASURE '_Medidas'[Participantes] =
+        IF(HASONEVALUE(fResultado[ano]), SUM(fResultado[qt_participantes]))
+    MEASURE '_Medidas'[Proficientes] =
+        IF(HASONEVALUE(fResultado[ano]), SUM(fResultado[qt_proficientes]))
+    // Divide os totais; nunca faz a média dos percentuais dos cursos.
+    MEASURE '_Medidas'[% proficientes] =
+        // Curso sem resultado publicado sai também do denominador.
+        DIVIDE([Proficientes], CALCULATE([Participantes], KEEPFILTERS(NOT ISBLANK(fResultado[qt_proficientes]))))
+    MEASURE '_Medidas'[% proficientes Brasil] =
+        CALCULATE([% proficientes], REMOVEFILTERS(dCurso), REMOVEFILTERS(fResultado[conceito]))
+    MEASURE '_Medidas'[Diferença para o Brasil (pontos)] =
+        IF(HASONEVALUE(dCurso[co_curso]) && NOT ISBLANK([% proficientes]), ([% proficientes] - [% proficientes Brasil]) * 100)
+    MEASURE '_Medidas'[Cursos com conceito] =
+        CALCULATE(COUNTROWS(fResultado), KEEPFILTERS(NOT ISBLANK(fResultado[conceito])))
+    MEASURE '_Medidas'[Cursos sem conceito] =
+        CALCULATE(COUNTROWS(fResultado), KEEPFILTERS(ISBLANK(fResultado[conceito])), KEEPFILTERS(fResultado[ano] = 2026))
+    MEASURE '_Medidas'[Mediana dos cursos] =
+        // MEDIANX conta vazio como zero: tire antes os cursos sem resultado.
+        MEDIANX(FILTER(VALUES(dCurso[co_curso]), NOT ISBLANK([% proficientes])), [% proficientes])
+    MEASURE '_Medidas'[Cursos no município] =
+        DISTINCTCOUNT(dCurso[co_curso])
+    MEASURE '_Medidas'[Título dos conceitos] =
+        VAR t = [Cursos com conceito]
+        VAR a = CALCULATE([Cursos com conceito], KEEPFILTERS(fResultado[conceito] >= 4)) + 0
+        RETURN IF(t > 0,
+            FORMAT(a, "0") & " de " & FORMAT(t, "0") & " cursos (" & FORMAT(DIVIDE(a, t), "0%") & ") tiraram conceito 4 ou 5",
+            "Nenhum curso com conceito neste filtro")
+
+    // ---------- Um curso ----------
+    MEASURE '_Medidas'[Conceito do curso] =
+        VAR c = CALCULATE(MAX(fResultado[conceito]), fResultado[ano] = 2026)
+        RETURN IF(HASONEVALUE(dCurso[co_curso]), IF(ISBLANK(c), "Sem conceito em 2026", FORMAT(c, "0")))
+    // Intervalo de Wilson (95%): quanto o percentual poderia variar com uma turma parecida.
+    MEASURE '_Medidas'[Faixa mínima] =
+        VAR n = [Participantes]
+        VAR p = [% proficientes]
+        VAR z = 1.959964
+        RETURN IF(HASONEVALUE(dCurso[co_curso]) && n > 0 && NOT ISBLANK(p),
+            (p + z * z / (2 * n) - z * SQRT(p * (1 - p) / n + z * z / (4 * n * n))) / (1 + z * z / n))
+    MEASURE '_Medidas'[Faixa máxima] =
+        VAR n = [Participantes]
+        VAR p = [% proficientes]
+        VAR z = 1.959964
+        RETURN IF(HASONEVALUE(dCurso[co_curso]) && n > 0 && NOT ISBLANK(p),
+            (p + z * z / (2 * n) + z * SQRT(p * (1 - p) / n + z * z / (4 * n * n))) / (1 + z * z / n))
+    MEASURE '_Medidas'[Leitura do curso] =
+        VAR br = [% proficientes Brasil]
+        RETURN SWITCH(TRUE(),
+            NOT HASONEVALUE(dCurso[co_curso]), "Escolha um curso",
+            ISBLANK([% proficientes]), "Sem resultado neste ano",
+            [Faixa mínima] > br, "Acima do Brasil",
+            [Faixa máxima] < br, "Abaixo do Brasil",
+            "Sem diferença clara em relação ao Brasil")
+
+    MEASURE '_Medidas'[Nome do curso] =
+        IF(HASONEVALUE(dCurso[co_curso]), SELECTEDVALUE(dCurso[curso]), "Escolha uma faculdade")
+    MEASURE '_Medidas'[Nome no mapa] =
+        VAR n = [Cursos no município]
+        RETURN SWITCH(TRUE(),
+            HASONEVALUE(dCurso[municipio_uf]),
+                SELECTEDVALUE(dCurso[municipio_uf]) & ": " & n & IF(n = 1, " curso", " cursos"),
+            "Notas das " & n & " cursos")
+    MEASURE '_Medidas'[Faixa provável] =
+        IF(NOT ISBLANK([Faixa mínima]),
+            FORMAT([Faixa mínima], "0.0%", "pt-BR") & " a " & FORMAT([Faixa máxima], "0.0%", "pt-BR"))
+    // Uma linha por faculdade; a linha de total traz a média do Brasil.
+    MEASURE '_Medidas'[Acertos por área no mapa] =
+        // Só com uma cidade escolhida: a página não serve para comparar todos os cursos do país.
+        VAR cidades = COUNTROWS(CALCULATETABLE(VALUES(dCurso[municipio_uf]), ALLSELECTED(dCurso)))
+        VAR v = [Acertos do curso na área]
+        VAR sinal = SWITCH([Leitura da área], "acima", " ▲", "abaixo", " ▼", "turma pequena", " *", "")
+        RETURN IF(cidades = 1,
+            IF(ISINSCOPE(dCurso[curso_curto]),
+                IF(NOT ISBLANK(v), FORMAT(v, "0.0%", "pt-BR") & sinal),
+                FORMAT([% acertos Brasil], "0.0%", "pt-BR")))
+    MEASURE '_Medidas'[Título das áreas no mapa] =
+        IF(HASONEVALUE(dCurso[municipio_uf]), "Acertos por área", "Escolha uma cidade para ver os acertos por área")
+    MEASURE '_Medidas'[Turma pequena] =
+        VAR n = CALCULATE([Participantes], fResultado[ano] = 2026)
+        RETURN HASONEVALUE(dCurso[co_curso]) && NOT ISBLANK(n) && n < 30
+    // Vazias sem um curso escolhido: a média do país não pode aparecer como se fosse de uma faculdade.
+    MEASURE '_Medidas'[% proficientes do curso] =
+        IF(HASONEVALUE(dCurso[co_curso]), [% proficientes])
+    MEASURE '_Medidas'[Participantes do curso] =
+        IF(HASONEVALUE(dCurso[co_curso]), [Participantes])
+    MEASURE '_Medidas'[Inscritos do curso] =
+        IF(HASONEVALUE(dCurso[co_curso]), [Inscritos])
+    MEASURE '_Medidas'[Proficientes do curso] =
+        IF(HASONEVALUE(dCurso[co_curso]), [Proficientes])
+    MEASURE '_Medidas'[Tamanho da turma] =
+        IF(HASONEVALUE(dCurso[co_curso]) && NOT ISBLANK([Participantes]),
+            [Participantes] & IF([Participantes] = 1, " participante", " participantes") & IF([Participantes] < 30, ": poucos, leia com cuidado", ""))
+    MEASURE '_Medidas'[Resultado do ano] =
+        VAR ano = SELECTEDVALUE(fResultado[ano])
+        RETURN IF(HASONEVALUE(dCurso[co_curso]) && COUNTROWS(fResultado) = 1,
+            IF(ISBLANK([% proficientes]),
+                IF(ano = 2025, "Não publicado", "Sem resultado"),
+                FORMAT([% proficientes], "0.0%", "pt-BR")))
+    MEASURE '_Medidas'[Explicação do curso] =
+        IF(HASONEVALUE(dCurso[co_curso]) && NOT ISBLANK([% proficientes]),
+            IF([Participantes] < 30, "Turma pequena: leia com cuidado. ", "")
+                & "Faixa provável do curso: " & [Faixa provável]
+                & ". Brasil: " & FORMAT([% proficientes Brasil], "0.0%", "pt-BR") & ".")
+
+    // ---------- Residência médica (só programas com bolsa federal, 2026) ----------
+    MEASURE '_Medidas'[Programas de residência] =
+        COUNTROWS(fResidencia)
+    MEASURE '_Medidas'[Programas com bolsista] =
+        CALCULATE(COUNTROWS(fResidencia), fResidencia[qt_residentes] > 0)
+    MEASURE '_Medidas'[Instituições com residência] =
+        DISTINCTCOUNT(fResidencia[nu_cnpj])
+    MEASURE '_Medidas'[Cidades com residência] =
+        DISTINCTCOUNT(fResidencia[municipio_uf])
+    MEASURE '_Medidas'[Residentes com bolsa] =
+        SUM(fResidencia[qt_residentes])
+
+    // ---------- Residência (Enare) ----------
+    // Menor nota de quem ocupou vaga da ampla concorrência. Também só responde com uma linha por vez.
+    MEASURE '_Medidas'[Nota da residência] =
+        IF(COUNTROWS(fNotaResidencia) = 1, MAX(fNotaResidencia[nota_corte]))
+    MEASURE '_Medidas'[Nota da residência mostrada] =
+        IF(COUNTROWS(fNotaResidencia) = 1, IF(ISBLANK([Nota da residência]), SELECTEDVALUE(fNotaResidencia[situacao]), FORMAT([Nota da residência], "0.00", "pt-BR")))
+    MEASURE '_Medidas'[Programas no Enare] =
+        COUNTROWS(fNotaResidencia)
+    MEASURE '_Medidas'[Instituições no Enare] =
+        DISTINCTCOUNT(fNotaResidencia[instituicao])
+    MEASURE '_Medidas'[Vagas no Enare] =
+        SUM(fNotaResidencia[qt_vagas])
+    MEASURE '_Medidas'[Aprovados na ampla] =
+        SUM(fNotaResidencia[qt_ocupadas_ampla])
+    MEASURE '_Medidas'[Lista de espera] =
+        SUM(fNotaResidencia[qt_reserva])
+    MEASURE '_Medidas'[Programas com nota] =
+        COUNT(fNotaResidencia[nota_corte]) + 0
+    // Último convocado da lista de espera. Traço quando não há nota, sem dizer o motivo: em grupo de uma pessoa, ele a exporia.
+    MEASURE '_Medidas'[Nota do último convocado] =
+        IF(COUNTROWS(fNotaResidencia) = 1, MAX(fNotaResidencia[nota_ultimo]))
+    MEASURE '_Medidas'[Último convocado mostrado] =
+        IF(COUNTROWS(fNotaResidencia) = 1, IF(ISBLANK([Nota do último convocado]), "–", FORMAT([Nota do último convocado], "0.00", "pt-BR")))
+    MEASURE '_Medidas'[Convocados da lista de espera] =
+        IF(COUNTROWS(fNotaResidencia) = 1, IF(ISBLANK([Nota do último convocado]), "–", FORMAT(MAX(fNotaResidencia[qt_convocados]), "0")))
+    MEASURE '_Medidas'[Com nota do último convocado] =
+        COUNT(fNotaResidencia[nota_ultimo]) + 0
+    // Hospitais com programa em alguma das duas edições, com os filtros da tela.
+    MEASURE '_Medidas'[Hospitais no Enare] =
+        COUNTROWS(FILTER(dHospital, NOT ISEMPTY(RELATEDTABLE(fNotaResidencia)) || NOT ISEMPTY(RELATEDTABLE(fVagasEnare))))
+    MEASURE '_Medidas'[Vagas em 2026/2027] =
+        IF(ISINSCOPE(dHospital[hospital_local]) || ISINSCOPE(dEspecialidade[especialidade]), SUM(fVagasEnare[qt_vagas]), SUM(fVagasEnare[qt_vagas]) + 0)
+    // Menor e maior corte entre os programas. Só com um hospital: juntar hospitais diferentes não diz nada.
+    MEASURE '_Medidas'[Cortes do hospital] =
+        VAR menor = MIN(fNotaResidencia[nota_corte])
+        VAR maior = MAX(fNotaResidencia[nota_corte])
+        RETURN SWITCH(TRUE(),
+            NOT HASONEVALUE(dHospital[hospital_local]), "Escolha um hospital",
+            ISEMPTY(fNotaResidencia), "Sem programa em 2025/2026",
+            ISBLANK(menor), "Sem nota",
+            menor = maior, FORMAT(menor, "0.00", "pt-BR"),
+            FORMAT(menor, "0.00", "pt-BR") & " a " & FORMAT(maior, "0.00", "pt-BR"))
+
+    // ---------- Áreas (estimativa, 2026) ----------
+    MEASURE '_Medidas'[% acertos] =
+        DIVIDE(SUMX(fArea, fArea[pc] * fArea[qt_provas]), SUM(fArea[qt_provas]))
+    MEASURE '_Medidas'[% acertos Brasil] =
+        SELECTEDVALUE(dArea[pc_brasil])
+    MEASURE '_Medidas'[Diferença na área (pontos)] =
+        IF(HASONEVALUE(dCurso[co_curso]) && HASONEVALUE(dArea[nr_area]) && NOT ISBLANK([% acertos]), ([% acertos] - [% acertos Brasil]) * 100)
+    MEASURE '_Medidas'[Leitura da área] =
+        // Com menos de 30 participantes não dizemos acima nem abaixo (mesma regra do painel em Streamlit).
+        VAR l = SELECTEDVALUE(fArea[leitura])
+        RETURN IF(HASONEVALUE(dCurso[co_curso]) && NOT ISBLANK(l), IF([Turma pequena], "turma pequena", l))
+    MEASURE '_Medidas'[Aviso das áreas] =
+        SWITCH(TRUE(),
+            NOT HASONEVALUE(dCurso[co_curso]), "Escolha um curso.",
+            ISEMPTY(fArea), "Áreas ocultas: os dados deste curso não permitem uma estimativa confiável.",
+            "Estimativa do projeto, não é dado oficial por área.")
+    // Vazias sem um curso escolhido, para a tabela não mostrar a média de todos como se fosse de um.
+    MEASURE '_Medidas'[Acertos do curso na área] =
+        IF(HASONEVALUE(dCurso[co_curso]), [% acertos])
+    MEASURE '_Medidas'[Acertos do Brasil na área] =
+        IF(HASONEVALUE(dCurso[co_curso]) && NOT ISEMPTY(fArea), [% acertos Brasil])
+    MEASURE '_Medidas'[Faixa mínima da área (pontos)] =
+        IF(HASONEVALUE(dCurso[co_curso]) && HASONEVALUE(dArea[nr_area]) && NOT ISEMPTY(fArea),
+            (SELECTEDVALUE(fArea[ic_inf]) - [% acertos Brasil]) * 100)
+    MEASURE '_Medidas'[Faixa máxima da área (pontos)] =
+        IF(HASONEVALUE(dCurso[co_curso]) && HASONEVALUE(dArea[nr_area]) && NOT ISEMPTY(fArea),
+            (SELECTEDVALUE(fArea[ic_sup]) - [% acertos Brasil]) * 100)
+    MEASURE '_Medidas'[Título das áreas] =
+        VAR ab = COUNTROWS(FILTER(fArea, fArea[leitura] = "abaixo")) + 0
+        VAR ac = COUNTROWS(FILTER(fArea, fArea[leitura] = "acima")) + 0
+        RETURN IF(HASONEVALUE(dCurso[co_curso]) && NOT ISEMPTY(fArea),
+            IF([Turma pequena], "Turma pequena: use as áreas só como pista",
+                "Abaixo do Brasil: " & ab & ". Acima: " & ac & ". Sem diferença clara: " & (COUNTROWS(fArea) - ab - ac)),
+            [Aviso das áreas])
+
+// ---------- Conferência: todas as linhas devem dizer "OK" ----------
+EVALUATE
+VAR Testes = UNION(
+    ROW("teste", "Cursos na dimensão", "esperado", 363, "obtido", COUNTROWS(dCurso)),
+    ROW("teste", "Linhas de resultado", "esperado", 703, "obtido", COUNTROWS(fResultado)),
+    ROW("teste", "Linhas de área", "esperado", 2191, "obtido", COUNTROWS(fArea)),
+    ROW("teste", "Inscritos 2026", "esperado", 27440, "obtido", CALCULATE([Inscritos], fResultado[ano] = 2026)),
+    ROW("teste", "Participantes 2026", "esperado", 26796, "obtido", CALCULATE([Participantes], fResultado[ano] = 2026)),
+    ROW("teste", "Proficientes 2026", "esperado", 19669, "obtido", CALCULATE([Proficientes], fResultado[ano] = 2026)),
+    ROW("teste", "Cursos com conceito", "esperado", 342, "obtido", CALCULATE([Cursos com conceito], fResultado[ano] = 2026)),
+    ROW("teste", "Cursos sem conceito", "esperado", 10, "obtido", [Cursos sem conceito]),
+    ROW("teste", "Participantes 2025", "esperado", 39257, "obtido", CALCULATE([Participantes], fResultado[ano] = 2025)),
+    ROW("teste", "Proficientes 2025", "esperado", 26350, "obtido", CALCULATE([Proficientes], fResultado[ano] = 2025)),
+    ROW("teste", "Cursos com conceito em 2025", "esperado", 348, "obtido", CALCULATE([Cursos com conceito], fResultado[ano] = 2025)),
+    ROW("teste", "Brasil 2025 x 1000", "esperado", 676, "obtido", ROUND(CALCULATE([% proficientes], fResultado[ano] = 2025) * 1000, 0)),
+    ROW("teste", "Cursos com faixa em 2025", "esperado", 348, "obtido",
+        COUNTX(dCurso, CALCULATE([Faixa máxima], fResultado[ano] = 2025))),
+    ROW("teste", "Mediana da Pública Estadual x 1000", "esperado", 902, "obtido",
+        ROUND(CALCULATE([Mediana dos cursos], fResultado[ano] = 2026, dCurso[no_categoria] = "Pública Estadual") * 1000, 0)),
+    ROW("teste", "Mediana da Pública Federal x 1000", "esperado", 861, "obtido",
+        ROUND(CALCULATE([Mediana dos cursos], fResultado[ano] = 2026, dCurso[no_categoria] = "Pública Federal") * 1000, 0)),
+    ROW("teste", "Cursos só em 2025", "esperado", 11, "obtido", CALCULATE(COUNTROWS(dCurso), dCurso[conceito_2026] = "Só em 2025")),
+    ROW("teste", "Municípios no mapa", "esperado", 231, "obtido",
+        CALCULATE(DISTINCTCOUNT(dCurso[municipio_uf]), NOT ISBLANK(dCurso[latitude]))),
+    ROW("teste", "Programas de residência", "esperado", 5754, "obtido", [Programas de residência]),
+    ROW("teste", "Programas com bolsista", "esperado", 4694, "obtido", [Programas com bolsista]),
+    ROW("teste", "Áreas com leitura em turma pequena (curso 101228)", "esperado", 0, "obtido",
+        CALCULATE(COUNTROWS(FILTER(dArea, [Leitura da área] IN {"acima", "abaixo"})) + 0, dCurso[co_curso] = 101228)),
+    ROW("teste", "Instituições com residência", "esperado", 891, "obtido", [Instituições com residência]),
+    ROW("teste", "Cidades com residência", "esperado", 314, "obtido", [Cidades com residência]),
+    ROW("teste", "Residentes com bolsa", "esperado", 35513, "obtido", [Residentes com bolsa]),
+    ROW("teste", "Cursos com posição no mapa", "esperado", 352, "obtido", COUNT(dCurso[latitude])),
+    ROW("teste", "Faixa mínima da UFAM (389) x 1000", "esperado", 580, "obtido",
+        ROUND(CALCULATE([Faixa mínima], fResultado[ano] = 2026, dCurso[co_curso] = 389) * 1000, 0)),
+    ROW("teste", "Faixa máxima da UFAM (389) x 1000", "esperado", 761, "obtido",
+        ROUND(CALCULATE([Faixa máxima], fResultado[ano] = 2026, dCurso[co_curso] = 389) * 1000, 0)),
+    ROW("teste", "Acertos da UFAM em Ginecologia x 1000", "esperado", 632, "obtido",
+        ROUND(CALCULATE([% acertos], dCurso[co_curso] = 389, dArea[no_area] = "Ginecologia e Obstetrícia") * 1000, 0)),
+    ROW("teste", "Programas no Enare", "esperado", 1952, "obtido", [Programas no Enare]),
+    ROW("teste", "Instituições no Enare", "esperado", 208, "obtido", [Instituições no Enare]),
+    ROW("teste", "Vagas no Enare", "esperado", 7420, "obtido", [Vagas no Enare]),
+    ROW("teste", "Aprovados na ampla no Enare", "esperado", 5303, "obtido", [Aprovados na ampla]),
+    ROW("teste", "Soma das notas da residência x 100", "esperado", 143651000, "obtido", ROUND(SUMX(fNotaResidencia, fNotaResidencia[nota_corte]) * 100, 0)),
+    ROW("teste", "Programas com nota do último convocado", "esperado", 1062, "obtido", [Com nota do último convocado]),
+    ROW("teste", "Soma das notas do último convocado x 100", "esperado", 78854900, "obtido", ROUND(SUMX(fNotaResidencia, fNotaResidencia[nota_ultimo]) * 100, 0)),
+    ROW("teste", "Convocados nos programas com nota do último", "esperado", 4772, "obtido", SUM(fNotaResidencia[qt_convocados])),
+    ROW("teste", "Último convocado de Clínica Médica na UFBA x 100", "esperado", 75000, "obtido",
+        ROUND(CALCULATE([Nota do último convocado], fNotaResidencia[instituicao] = "Universidade Federal da Bahia", fNotaResidencia[especialidade] = "Clínica Médica") * 100, 0)),
+    ROW("teste", "Hospitais no Enare, somando as duas edições", "esperado", 394, "obtido", [Hospitais no Enare]),
+    ROW("teste", "Programas do Enare 2026/2027", "esperado", 2211, "obtido", COUNTROWS(fVagasEnare)),
+    ROW("teste", "Vagas do Enare 2026/2027", "esperado", 8295, "obtido", [Vagas em 2026/2027]),
+    ROW("teste", "Programas sem hospital na dimensão", "esperado", 0, "obtido",
+        COUNTROWS(FILTER(fNotaResidencia, ISBLANK(RELATED(dHospital[hospital])))) + COUNTROWS(FILTER(fVagasEnare, ISBLANK(RELATED(dHospital[hospital])))) + 0),
+    ROW("teste", "Programas do Hospital Geral Roberto Santos", "esperado", 23, "obtido",
+        CALCULATE([Programas no Enare], dHospital[hospital_local] = "Hospital Geral Roberto Santos, Salvador/BA")),
+    ROW("teste", "Dermatologia no HC da UFMG x 100", "esperado", 92400, "obtido",
+        ROUND(CALCULATE([Nota da residência], dHospital[hospital_local] = "Hospital das Clínicas da UFMG - HC/UFMG, Belo Horizonte/MG", dEspecialidade[especialidade] = "Dermatologia") * 100, 0))
+)
+RETURN ADDCOLUMNS(Testes, "situação", IF([esperado] = [obtido], "OK", "CONFERIR"))

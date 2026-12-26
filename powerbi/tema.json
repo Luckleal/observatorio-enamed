@@ -1,0 +1,24 @@
+{
+  "name": "Observatório Enamed",
+  "dataColors": ["#1B64BE", "#0F3D7D", "#559CEE", "#84B9F3", "#7A8594", "#A5481C"],
+  "background": "#FFFFFF",
+  "foreground": "#191919",
+  "tableAccent": "#1B64BE",
+  "textClasses": {
+    "callout": {"fontSize": 24, "fontFace": "Segoe UI Semibold", "color": "#191919"},
+    "title": {"fontSize": 12, "fontFace": "Segoe UI Semibold", "color": "#191919"},
+    "header": {"fontSize": 10, "fontFace": "Segoe UI Semibold", "color": "#191919"},
+    "label": {"fontSize": 10, "fontFace": "Segoe UI", "color": "#4A5563"}
+  },
+  "visualStyles": {
+    "*": {"*": {
+      "background": [{"show": true, "color": {"solid": {"color": "#FFFFFF"}}, "transparency": 0}],
+      "border": [{"show": true, "color": {"solid": {"color": "#D5DCE5"}}, "radius": 8}],
+      "padding": [{"top": 8, "bottom": 8, "left": 12, "right": 12}]
+    }},
+    "page": {"*": {
+      "background": [{"color": {"solid": {"color": "#F3F6FA"}}, "transparency": 0}],
+      "outspace": [{"color": {"solid": {"color": "#F3F6FA"}}, "transparency": 0}]
+    }}
+  }
+}

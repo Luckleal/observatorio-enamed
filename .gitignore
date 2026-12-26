@@ -1,0 +1,20 @@
+dados/
+!painel/dados/
+powerbi/dados/
+painel/dados/vagas_enare_2026.parquet
+painel/dados/hospitais_enare.parquet
+painel/dados/notas_residencia.parquet
+*.zip
+__pycache__/
+*.duckdb
+docs/pesquisa/nota_ultimo_convocado_2025_2026.xlsx
+docs/pesquisa/convocados_cadastro_reserva_2025_2026.csv
+.streamlit/secrets.toml
+.env
+# notas internas de trabalho
+CLAUDE.md
+.claude/
+docs/revisao.md
+docs/pesquisa/knime.md
+docs/pesquisa/mercado.md
+docs/pesquisa/visual.md

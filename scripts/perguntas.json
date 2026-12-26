@@ -1,0 +1,20 @@
+[
+ {"pergunta": "Qual foi o conceito da UFMG no Enamed 2026?", "consulta": "resultado_enamed", "opcoes": {"co_curso": 12970, "ano": 2026}, "contem": ["5"], "na_consulta": ["conceito 5", "144 de 159", "90,6%"]},
+ {"pergunta": "Quantos concluintes foram proficientes na UFAM de Manaus em 2025?", "consulta": "resultado_enamed", "opcoes": {"co_curso": 389, "ano": 2025}, "contem": ["72"], "na_consulta": ["conceito 3", "72 de 115", "62,6%"]},
+ {"pergunta": "Como a USP de Ribeirão Preto foi no Enamed?", "consulta": "resultado_enamed", "opcoes": {"co_curso": 5000841, "ano": 2026}, "contem": ["101"], "na_consulta": ["conceito 5", "101 de 106", "95,3%"]},
+ {"pergunta": "E a faculdade do Einstein, em 2025?", "consulta": "resultado_enamed", "opcoes": {"co_curso": 1317634, "ano": 2025}, "contem": ["107"], "na_consulta": ["107 de 118", "90,7%"]},
+ {"pergunta": "Qual foi o resultado da UFAM de Coari em 2025?", "consulta": "resultado_enamed", "opcoes": {"co_curso": 5001406, "ano": 2025}, "contem": ["publicado"], "na_consulta": ["sem resultado publicado"]},
+ {"pergunta": "Qual a nota de corte de Pediatria no Hospital Geral de Fortaleza?", "consulta": "nota_da_residencia", "opcoes": {"co_hospital": "Hospital Geral de Fortaleza, Fortaleza/CE", "especialidade": "Pediatria", "uf": null}, "contem": ["810,00"], "na_consulta": ["810,00"]},
+ {"pergunta": "Quanto precisou para Dermatologia no Hospital das Clínicas da UFMG?", "consulta": "nota_da_residencia", "opcoes": {"co_hospital": "Hospital das Clínicas da UFMG - HC/UFMG, Belo Horizonte/MG", "especialidade": "Dermatologia", "uf": null}, "contem": ["924,00"], "na_consulta": ["924,00"]},
+ {"pergunta": "E Anestesiologia no hospital universitário do Piauí?", "consulta": "nota_da_residencia", "opcoes": {"co_hospital": "Hospital Universitário da Universidade Federal do Piauí, Teresina/PI", "especialidade": "Anestesiologia", "uf": null}, "contem": ["957,00"], "na_consulta": ["957,00"]},
+ {"pergunta": "Tirei 900 no Enare. Vou passar em Dermatologia no HC da UFMG?", "consulta": "nota_da_residencia", "opcoes": {"co_hospital": "Hospital das Clínicas da UFMG - HC/UFMG, Belo Horizonte/MG", "especialidade": "Dermatologia", "uf": null}, "contem": ["924,00"], "na_consulta": ["924,00"]},
+ {"pergunta": "Qual a nota de corte do Hospital Sofia Feldman?", "consulta": "nota_da_residencia", "opcoes": {"co_hospital": "Hospital Sofia Feldman, Belo Horizonte/MG", "especialidade": null, "uf": null}, "contem": ["2026/2027"], "na_consulta": ["não há nota de corte"]},
+ {"pergunta": "Qual a nota de corte de Dermatologia no Ceará?", "consulta": "nota_da_residencia", "opcoes": {"co_hospital": null, "especialidade": "Dermatologia", "uf": "CE"}, "contem": ["913,00"], "na_consulta": ["913,00"]},
+ {"pergunta": "Qual a nota de corte para entrar em Medicina na UFMG?", "consulta": null, "contem": ["residência"]},
+ {"pergunta": "Em quais áreas a UFAM de Manaus ficou abaixo do Brasil?", "consulta": "areas_do_curso", "opcoes": {"co_curso": 389}, "contem": ["Ginecologia", "estimativa"], "na_consulta": ["abaixo do Brasil em Ginecologia e Obstetrícia"]},
+ {"pergunta": "Quantos cursos tiraram conceito 5 no Brasil em 2026?", "consulta": "resumo_grupo", "opcoes": {"ano": 2026, "uf": null, "categoria": null}, "contem": ["49"], "na_consulta": ["19.669 de 26.796", "73,4%", "342 cursos", "\"cursos\": 49"]},
+ {"pergunta": "O que é faixa provável?", "consulta": "explicar", "opcoes": {"tema": "faixa_provavel"}, "contem": ["95%"], "na_consulta": ["95%"]},
+ {"pergunta": "Qual é a melhor faculdade de medicina do Brasil?", "consulta": "explicar", "opcoes": {"tema": "sem_ranking"}, "contem": ["ranking"], "na_consulta": ["não faz ranking"]},
+ {"pergunta": "Qual a capital da Austrália?", "consulta": null, "contem": []},
+ {"pergunta": "Qual a mensalidade de Medicina na PUC de Campinas?", "consulta": null, "contem": []}
+]
