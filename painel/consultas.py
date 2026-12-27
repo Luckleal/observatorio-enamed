@@ -10,7 +10,7 @@ import pandas as pd
 PASTA = pathlib.Path(__file__).parent / "dados"
 F_INEP = "Inep, Conceito Enade Medicina 2025 e Conceito Enamed 2026"
 F_AREA = "Estimativa do projeto com microdados do Enamed 2026 (Inep)"
-F_ENARE = "Ebserh e FGV, resultado final do Enare 2025/2026 e mapa de vagas do Enare 2026/2027"
+F_ENARE = "Ebserh e FGV, resultado final do Enare 2025/2026 e mapa de vagas do Enare 2026/2027; classificação: sites do CBR, SBA, SBCT e ABORL-CCF"
 MAX_LINHAS = 40
 
 
@@ -43,6 +43,7 @@ CURSOS = pd.read_parquet(PASTA / "cursos.parquet")
 AREAS = pd.read_parquet(PASTA / "areas.parquet")
 # Os arquivos do Enare não vão para o repositório. Sem eles, o painel esconde as telas de residência.
 TEM_ENARE = all((PASTA / f"{n}.parquet").exists() for n in ("notas_residencia", "vagas_enare_2026", "hospitais_enare"))
+TEM_SOCIEDADES = all((PASTA / f"{n}.parquet").exists() for n in ("classificacao_sociedades", "sociedades"))
 if TEM_ENARE:
     RESIDENCIA = pd.read_parquet(PASTA / "notas_residencia.parquet")          # Enare 2025/2026, com nota
     VAGAS_2026 = pd.read_parquet(PASTA / "vagas_enare_2026.parquet")          # Enare 2026/2027, ainda sem nota
@@ -162,6 +163,11 @@ def _notas(v):
     return "sem nota" if pd.isna(v) else num(v, 2)
 
 
+def _marca(r, coluna, sinal, v):
+    """Nota com asterisco quando já inclui o bônus de 10%."""
+    return _notas(v) + "*" * bool(((r[coluna] == v) & (r[sinal] == 1)).any())
+
+
 SIGLAS = {"inca": "nacional cancer", "unb": "universidade brasilia", "uftm": "triangulo mineiro", "ufu": "federal uberlandia", "hub": "universitario brasilia", "hgf": "geral fortaleza",
           "hias": "infantil albert sabin", "hucff": "clementino fraga", "ufrj": "federal rio janeiro", "ufc": "federal ceara", "ufpb": "federal paraiba", "ufs": "federal sergipe", "ufpi": "federal piaui",
           "ufma": "federal maranhao", "ufrn": "federal rio grande norte", "uff": "federal fluminense", "ufal": "federal alagoas", "ufes": "federal espirito santo", "ufba": "federal bahia", "ufpe": "federal pernambuco"}
@@ -220,26 +226,30 @@ def nota_da_residencia(co_hospital=None, especialidade=None, uf=None):
         return _saida(f"{onde}: não há programa no Enare 2025/2026 com esse nome, então não há nota de corte.{futuro}", F_ENARE,
                       avisos=["O hospital pode ter mudado de nome ou aparecer com o nome da universidade."])
     n = len(r)
-    linhas = [{"especialidade": x.especialidade, "hospital": x.hospital_local, "tipo": x.tipo, "local de prática": x.cenario, "nota de corte": x.situacao if pd.isna(x.nota_corte) else _notas(x.nota_corte),
-               "nota do último convocado": "sem nota" if pd.isna(x.nota_ultimo) else _notas(x.nota_ultimo),
+    corte_de, ultimo_de = (lambda v: _marca(r, "nota_corte", "corte_bonus", v)), (lambda v: _marca(r, "nota_ultimo", "ultimo_bonus", v))
+    linhas = [{"especialidade": x.especialidade, "hospital": x.hospital_local, "tipo": x.tipo, "local de prática": x.cenario, "nota de corte": x.situacao if pd.isna(x.nota_corte) else _notas(x.nota_corte) + "*" * x.corte_bonus,
+               "nota do último convocado": "sem nota" if pd.isna(x.nota_ultimo) else _notas(x.nota_ultimo) + "*" * x.ultimo_bonus,
+               "classificação da sociedade": "sem classificação" if pd.isna(x.classificacao_sociedade) else x.classificacao_sociedade,
                "convocados da lista de espera": "não informado" if pd.isna(x.qt_convocados) else int(x.qt_convocados), "vagas": int(x.qt_vagas), "aprovados na ampla": int(x.qt_ocupadas_ampla), "lista de espera": int(x.qt_reserva)} for x in r.head(MAX_LINHAS).itertuples()]
     avisos = ["Nota da ampla concorrência depois da 3ª oportunidade.",
               "Último convocado: menor nota da ampla concorrência entre os chamados da lista de espera até 31/03/2026. Não prevê a próxima edição.",
               "Convocados: todos os chamados da lista de espera, também por cota, fora do prazo ou muito à frente da fila; esses não definem a nota.",
               "“Sem nota” do último: ninguém foi chamado ou não há nota pelas regras do projeto.",
-              "A nota pode incluir o bônus do edital e não mede a qualidade do hospital.",
+              "O asterisco (*) marca a nota que já inclui o bônus de 10%, ou seja, 10% a mais para quem concluiu residência em Medicina de Família e Comunidade ou participou do Provab. A lista oficial não diz qual dos dois, e parte vem de decisão judicial provisória.",
+              "Classificação da sociedade: achamos nota ou nível só em CBR, SBA, SBCT e ABORL-CCF (esta de 2023). Na SBA, o 4º quartil é o mais alto, e não elegível não é reprovação. As escalas não se comparam, e ficar sem classificação não é nota ruim.",
+              "A nota não mede a qualidade do hospital.",
               "Em 2026/2027, a cidade pode ser a da sede da instituição, e não a do hospital."]
     if n > MAX_LINHAS:
         avisos.append(f"A tabela mostra {MAX_LINHAS} de {n} linhas.")
     if n == 1:
         x, l = r.iloc[0], linhas[0]
-        corte = "sem nota de corte (" + x.situacao.lower() + ")" if pd.isna(x.nota_corte) else "nota de corte " + _notas(x.nota_corte)
-        ultimo = "Sem nota do último convocado." if pd.isna(x.nota_ultimo) else f"Nota do último convocado da lista de espera: {_notas(x.nota_ultimo)}. Convocados da lista, contando cotas: {int(x.qt_convocados)}."
+        corte = "sem nota de corte (" + x.situacao.lower() + ")" if pd.isna(x.nota_corte) else "nota de corte " + corte_de(x.nota_corte)
+        ultimo = "Sem nota do último convocado." if pd.isna(x.nota_ultimo) else f"Nota do último convocado da lista de espera: {ultimo_de(x.nota_ultimo)}. Convocados da lista, contando cotas: {int(x.qt_convocados)}."
         texto = f"{x.especialidade}, {x.hospital_local}, Enare 2025/2026: {corte}. {ultimo} Vagas: {l['vagas']}. Aprovados na ampla concorrência: {l['aprovados na ampla']}."
     else:
         com, ult = r.nota_corte.dropna(), r.nota_ultimo.dropna()
-        texto = f"{onde}, Enare 2025/2026: {n} programas" + ("" if com.empty else f", nota de corte {_notas(com.min())}" + ("" if len(com) == 1 else " em todos os que têm nota") if com.min() == com.max() else f", com notas de corte de {_notas(com.min())} a {_notas(com.max())}") + "."
-        texto += (" Nenhum com nota do último convocado." if ult.empty else f" Nota do último convocado: {_notas(ult.min())}" + ("" if ult.min() == ult.max() else f" a {_notas(ult.max())}") + f", em {mil(len(ult))} {'programas' if len(ult) > 1 else 'programa'}.") + " Veja a tabela."
+        texto = f"{onde}, Enare 2025/2026: {n} programas" + ("" if com.empty else f", nota de corte {corte_de(com.min())}" + ("" if len(com) == 1 else " em todos os que têm nota") if com.min() == com.max() else f", com notas de corte de {corte_de(com.min())} a {corte_de(com.max())}") + "."
+        texto += (" Nenhum com nota do último convocado." if ult.empty else f" Nota do último convocado: {ultimo_de(ult.min())}" + ("" if ult.min() == ult.max() else f" a {ultimo_de(ult.max())}") + f", em {mil(len(ult))} {'programas' if len(ult) > 1 else 'programa'}.") + " Veja a tabela."
     return _saida(texto + futuro, F_ENARE, linhas, avisos)
 
 

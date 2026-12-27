@@ -30,6 +30,7 @@ def mexer(pagina, *passos):
     return (pagina, passos[-1], at.exception[0].message[:300] if at.exception else None, [x.value for x in list(at.info) + list(at.warning) + list(at.markdown)][-2:])
 
 ENARE = (raiz / "painel/dados/hospitais_enare.parquet").exists()      # fora do repositório: sem ele, as telas de residência ficam ocultas
+SOC = (raiz / "painel/dados/classificacao_sociedades.parquet").exists()
 PARTES = 4          # processos separados: o Streamlit não aceita dividir em threads
 def rodar(x): return (abrir if x[0] == "abrir" else mexer)(*x[1:])
 
@@ -44,6 +45,9 @@ def main():
               ("mexer", "residencia", ("selectbox", "r_uf", "CE"), ("selectbox", "r_cid_CE", "Sobral/CE"))]
         r += [("mexer", "residencia", ("selectbox", "r_esp", "Dermatologia")), ("mexer", "residencia", ("selectbox", "r_tipo", "Ano adicional"), ("selectbox", "r_uf", "SP")),
               ("mexer", "residencia", ("selectbox", "r_esp", "Dermatologia"), ("selectbox", "r_tipo", "Ano adicional"))]
+    if SOC:
+        r += [("abrir", "sociedades"), ("mexer", "sociedades", ("selectbox", "s_esp", "Radiologia e Diagnóstico por Imagem"), ("selectbox", "s_soc_Radiologia e Diagnóstico por Imagem", "CBR"), ("selectbox", "s_tipo", "Com nota ou nível"), ("selectbox", "s_uf", "BA")),
+              ("mexer", "sociedades", ("selectbox", "s_uf", "Não informado")), ("mexer", "sociedades", ("text_input", "s_busca", "sao rafael")), ("mexer", "sociedades", ("text_input", "s_busca", "xyzxyz"))]
     r += [("mexer", "perguntas", ("radio", "p_tipo", t), ("selectbox", "p_curso", k)) for t in ("Nota no Enamed", "Acertos por área") for k in (389, 1107)]
     if ENARE: r += [("mexer", "perguntas", ("radio", "p_tipo", "Notas da residência"), ("selectbox", "p_hosp", 1))]
     r += [("mexer", "perguntas", ("radio", "p_tipo", "Resumo do Brasil"))]

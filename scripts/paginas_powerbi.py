@@ -6,7 +6,7 @@ ABRE = sys.argv[2] if len(sys.argv) > 2 else "brasil"
 INICIAL = sys.argv[3] if len(sys.argv) > 3 else None   # rótulo completo de dCurso[curso]; use só para testar
 b = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/"
 AZUL, ESCURO, CLARO, CINZA, TEXTO, APOIO = "#1B64BE", "#0F3D7D", "#84B9F3", "#7A8594", "#191919", "#4A5563"
-PAGINAS = [("brasil", "Brasil"), ("faculdades", "Faculdades"), ("mapa", "Mapa"), ("curso", "Meu curso"), ("areas", "Áreas"), ("hospitais", "Hospitais Enare"), ("notas_residencia", "Notas residência"), ("residencias", "Residências")]
+PAGINAS = [("brasil", "Brasil"), ("faculdades", "Faculdades"), ("mapa", "Mapa"), ("curso", "Meu curso"), ("areas", "Áreas"), ("hospitais", "Hospitais Enare"), ("notas_residencia", "Notas residência"), ("sociedades", "Sociedades"), ("residencias", "Residências")]
 # ---------- Peças do formato
 def ler(p): return json.loads(p.read_text(encoding="utf-8-sig"))
 def grava(p, d): p.parent.mkdir(parents=True, exist_ok=True); p.write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n")
@@ -56,7 +56,7 @@ def pagina(nome, titulo, nota, filtros=None, interacoes=None):
     visual("topo", "shape", 0, 0, 1280, 56, objetos={"shape": [pr(tileShape=txt("rectangle"))], "fill": [pr(show=SIM), pr("default", fillColor=cor(ESCURO), transparency=lit("0D"))], "outline": [pr(show=NAO)]}, caixa=LISO)
     texto("marca", 24, 10, 224, 38, ("Observatório Enamed", 16, "#FFFFFF", True))
     visual("navegador", "pageNavigator", 248, 8, 1008, 40, objetos={
-        "text": [pr("default", fontColor=cor("#DCE8F7"), fontSize=lit("11D")), pr("selected", fontColor=cor(ESCURO), bold=SIM, fontSize=lit("11D")), pr("hover", fontColor=cor("#FFFFFF"), fontSize=lit("11D"))],
+        "text": [pr("default", fontColor=cor("#DCE8F7"), fontSize=lit("9D")), pr("selected", fontColor=cor(ESCURO), bold=SIM, fontSize=lit("9D")), pr("hover", fontColor=cor("#FFFFFF"), fontSize=lit("9D"))],
         "fill": [pr("default", fillColor=cor(ESCURO), transparency=lit("0D")), pr("selected", fillColor=cor("#FFFFFF"), transparency=lit("0D")), pr("hover", fillColor=cor(AZUL), transparency=lit("0D"))],
         "outline": [pr("default", show=NAO), pr("selected", show=NAO), pr("hover", show=NAO)]}, alt="Navegação entre as páginas", caixa=LISO)
     texto("nota", 24, 664, 1232, 44, *[(l, 9, APOIO, False) for l in nota])
@@ -74,8 +74,8 @@ def cartoes(nome, x, y, w, h, medidas, tam=24, rotulo=True, corv=AZUL, filtros=N
          "layout": [pr(columnCount=lit(f"{len(medidas)}L"), maxTiles=lit(f"{len(medidas)}L"))]},
         alt="; ".join(m[-1] if isinstance(m, tuple) else m for m in medidas), filtros=filtros,
         caixa={"padding": [pr(top=lit("0D"), bottom=lit("0D"), left=lit("4D"), right=lit("4D"))], **({"background": [pr(show=SIM, color=cor(fundo), transparency=lit("0D"))]} if fundo else {})})
-def tabela(nome, x, y, w, h, campos, titulo, sort, sub=None, filtros=None, larguras=None, folga=3):
-    visual(nome, "tableEx", x, y, w, h, {"Values": campos}, {"total": [pr(totals=NAO)], "columnHeaders": [pr(fontSize=lit("10D"), bold=SIM, wordWrap=SIM)], "values": [pr(fontSize=lit("10D"), wordWrap=SIM)],
+def tabela(nome, x, y, w, h, campos, titulo, sort, sub=None, filtros=None, larguras=None, folga=3, tam=10):
+    visual(nome, "tableEx", x, y, w, h, {"Values": campos}, {"total": [pr(totals=NAO)], "columnHeaders": [pr(fontSize=lit(f"{tam}D"), bold=SIM, wordWrap=SIM)], "values": [pr(fontSize=lit(f"{tam}D"), wordWrap=SIM)],
         "grid": [pr(gridHorizontal=SIM, gridHorizontalColor=cor("#E9EEF4"), rowPadding=lit(f"{folga}D"))],
         **({"columnWidth": [{"properties": {"value": lit(f"{l}D")}, "selector": {"metadata": q["queryRef"]}} for q, l in zip(campos, larguras)]} if larguras else {})}, titulo, sub, titulo if isinstance(titulo, str) else "Resultado por área", sort, filtros=filtros)
 def barras(nome, x, y, w, h, cat, valores, titulo, sort, inicio=None, fim=None, sub=None, cores=(AZUL, CINZA), erro=None, filtros=None, alt=None, rotulo="OutsideEnd", mostra_eixo=False):
@@ -163,7 +163,7 @@ tabela("detalhe", 680, 216, 576, 436, AREA[:3] + [med("Diferença na área (pont
 
 # ---------- Hospitais do Enare
 fh = ["filtro_uf", "filtro_cidade", "filtro_esp"]; direita = ["cartoes", "notas", "vagas"]
-pagina("hospitais", "Hospitais Enare", ["Corte: menor nota da ampla após a 3ª oportunidade. Último convocado: menor nota da ampla na espera até 31/03/2026 (se foi um só, é a dele). Convocados: todos, também cotas e fora do prazo. Nota pode ter bônus.",
+pagina("hospitais", "Hospitais Enare", ["Corte: menor nota da ampla após a 3ª oportunidade. Último convocado: menor nota da ampla na espera até 31/03/2026 (se foi um só, é a dele). Convocados: todos, também cotas e fora do prazo. * Nota com bônus de 10%.",
     "\"–\": sem chamado ou sem nota pelas regras. Lista Nacional fica fora. Nota não mede qualidade. Vagas: com cotas, sem reserva militar. Nome pode mudar entre edições; cidade de 2026/2027 pode ser a sede. Fonte: Ebserh e FGV."], None,
     [(a, z, "NoFilter") for a in ("notas", "vagas") for z in fh + ["lista", "cartoes", "notas", "vagas"] if a != z] + [("lista", f, "NoFilter") for f in fh])
 lista("filtro_uf", 24, 72, 120, "dHospital", "sg_uf", "Estado"); lista("filtro_cidade", 160, 72, 260, "dHospital", "municipio_uf", "Cidade")
@@ -173,22 +173,38 @@ tabela("lista", 24, 152, 396, 500, [col("dHospital", "hospital", "Hospital ou in
 cartoes("cartoes", 436, 152, 820, 80, [("Hospitais no Enare", "Hospitais e instituições"), ("Programas com nota", "Com nota de corte"), ("Cortes do hospital", "Menor e maior corte"), ("Vagas em 2026/2027", "Vagas 2026/2027")], 14)
 nr = lambda c, n: col("fNotaResidencia", c, n)
 tabela("notas", 436, 248, 820, 236, [col("dEspecialidade", "especialidade", "Especialidade"), col("dHospital", "hospital_local", "Hospital"), nr("cenario", "Local de prática"), nr("tipo", "Tipo"), med("Nota da residência mostrada", "Corte"), med("Último convocado mostrado", "Último convocado"), med("Convocados da lista de espera", "Convocados"), med("Vagas no Enare", "Vagas")],
-    "Nota de corte e nota do último convocado, seleção 2025/2026", (col("dEspecialidade", "especialidade"), "Ascending"), "Último convocado: menor nota entre os chamados da lista de espera. Ordem alfabética, não é ranking.", larguras=[130, 155, 105, 75, 75, 80, 98, 52], folga=1)
+    "Nota de corte e nota do último convocado, seleção 2025/2026", (col("dEspecialidade", "especialidade"), "Ascending"), "Ordem alfabética, não é ranking. Classificação da sociedade: veja a página Notas residência.", larguras=[130, 155, 105, 75, 75, 80, 98, 52], folga=1)
 tabela("vagas", 436, 500, 820, 152, [col("dEspecialidade", "especialidade", "Especialidade"), col("dHospital", "hospital_local", "Hospital"), col("fVagasEnare", "cenario", "Local de prática"), col("fVagasEnare", "tipo", "Tipo"), med("Vagas em 2026/2027", "Vagas")],
     "Vagas da seleção 2026/2027, ainda sem nota", (col("dEspecialidade", "especialidade"), "Ascending"), larguras=[170, 260, 175, 100, 60], folga=1)
 
 # ---------- Notas da residência
 fr = ["filtro_esp", "filtro_ies", "filtro_uf", "filtro_cidade", "filtro_tipo"]
 pagina("notas_residencia", "Notas residência", ["Corte: menor nota da ampla após a 3ª oportunidade. Último convocado: menor nota da ampla na espera até 31/03/2026 (se foi um só, é a dele). \"–\": sem chamado ou sem nota pelas regras. Lista Nacional fica fora.",
-    "Convocados: todos, também cotas e fora do prazo; não são matriculados. O último pode ter nota maior que o corte: quem escolhe antes garante a vaga. A nota pode incluir bônus, às vezes por decisão judicial. Fonte: Ebserh e FGV."], None,
+    "Convocados: todos, também cotas e fora do prazo; não são matriculados. O último pode superar o corte: quem escolhe antes garante a vaga. Parte dos bônus é judicial. Fonte: Ebserh, FGV, CBR, SBA, SBCT e ABORL-CCF."], None,
     [("notas", f, "NoFilter") for f in fr])
 lista("filtro_esp", 24, 72, 270, "fNotaResidencia", "especialidade", "Especialidade"); lista("filtro_ies", 310, 72, 350, "fNotaResidencia", "instituicao", "Instituição")
 lista("filtro_uf", 676, 72, 100, "fNotaResidencia", "sg_uf", "Estado"); lista("filtro_cidade", 792, 72, 160, "fNotaResidencia", "municipio_uf", "Cidade")
 lista("filtro_tipo", 968, 72, 142, "fNotaResidencia", "tipo", "Tipo"); botao("limpar", 1126, 82, 130, "Limpar", type="ClearAllSlicers")
 cartoes("cartoes", 24, 152, 1232, 88, [("Programas no Enare", "Programas"), ("Instituições no Enare", "Instituições"), ("Vagas no Enare", "Vagas"), ("Aprovados na ampla", "Aprovados na ampla"), ("Lista de espera", "Na lista de espera"), ("Com nota do último convocado", "Com nota do último")])
 tabela("notas", 24, 256, 1232, 396, [nr("especialidade", "Especialidade"), nr("instituicao", "Instituição"), nr("cenario", "Local de prática"), nr("municipio_uf", "Cidade"), nr("tipo", "Tipo"),
-    med("Nota da residência mostrada", "Corte"), med("Último convocado mostrado", "Último convocado"), med("Convocados da lista de espera", "Convocados"), med("Lista de espera", "Espera"), med("Vagas no Enare", "Vagas"), med("Aprovados na ampla", "Aprovados")], "Nota de corte e nota do último convocado, por programa", (col("fNotaResidencia", "especialidade"), "Ascending"),
-    "Ordem alfabética, de propósito: não é ranking. Vagas inclui cotas, mas não a reserva militar; as notas e os aprovados são só da ampla concorrência.", larguras=[160, 205, 160, 115, 80, 90, 85, 100, 60, 55, 85])
+    med("Nota da residência mostrada", "Corte"), med("Último convocado mostrado", "Último"), med("Classificação da sociedade", "Sociedade"), med("Convocados da lista de espera", "Convocados"), med("Lista de espera", "Espera"), med("Vagas no Enare", "Vagas"), med("Aprovados na ampla", "Aprovados")], "Nota de corte e nota do último convocado, por programa", (col("fNotaResidencia", "especialidade"), "Ascending"),
+    "Ordem alfabética, não é ranking. * Nota com bônus de 10% (MFC ou Provab; a lista não separa). Sociedade: escalas diferentes, não compare; na SBA, o 4º quartil é o mais alto; \"–\" não é nota ruim.",
+    larguras=[150, 190, 140, 105, 75, 65, 65, 100, 90, 55, 50, 80], folga=2, tam=9)
+
+# ---------- Sociedades médicas
+fsoc = ["filtro_esp", "filtro_soc", "filtro_tipo", "filtro_uf"]
+pagina("sociedades", "Sociedades", ["Achamos nota ou nível só em CBR, SBA, SBCT e ABORL-CCF (2023), cada uma com a sua escala: não compare. \"Credenciado\" não é nota. Quem não aparece não foi mal avaliado: pode não ter se inscrito.",
+    "Um serviço pode aparecer mais de uma vez (especialidade, curso ou lista). Fonte: site de cada sociedade, consultado em 26/12/2026. Elaboração própria, sem vínculo com as sociedades."], None,
+    [(v, f, "NoFilter") for v in ("servicos", "sociedades") for f in fsoc] + [("servicos", v, "NoFilter") for v in ("sociedades", "cartoes")] + [(f, "sociedades", "NoFilter") for f in fsoc if f != "filtro_soc"])
+lista("filtro_esp", 24, 72, 300, "fSociedade", "especialidade", "Especialidade"); lista("filtro_soc", 340, 72, 250, "dSociedade", "sociedade", "Sociedade")
+lista("filtro_tipo", 606, 72, 250, "fSociedade", "tipo", "O que publica"); lista("filtro_uf", 872, 72, 168, "fSociedade", "uf", "Estado"); botao("limpar", 1056, 82, 200, "Limpar filtros", type="ClearAllSlicers")
+cartoes("cartoes", 24, 152, 1232, 80, [("Registros das sociedades", "Registros"), ("Registros com nota ou nível", "Com nota ou nível"), ("Sociedades na lista", "Sociedades com lista")], 20)
+so = lambda c, n: col("fSociedade", c, n)
+tabela("servicos", 24, 248, 1232, 220, [so("especialidade", "Especialidade"), so("servico", "Serviço"), so("classificacao", "Classificação"), so("sociedade", "Sociedade"), so("cidade", "Cidade"), so("uf", "Estado"), so("tipo", "O que é"), so("vigencia", "Data ou validade")],
+    "Serviços nas listas das sociedades", (so("especialidade", "Especialidade"), "Ascending"), "Ordem alfabética, de propósito: não é ranking. Os nomes estão como na fonte.", larguras=[160, 310, 150, 110, 120, 75, 115, 135], folga=1)
+ds = lambda c, n: col("dSociedade", c, n)
+tabela("sociedades", 24, 484, 1232, 168, [ds("sociedade", "Sociedade"), ds("especialidades", "Especialidades"), ds("resultado", "O que achamos"), ds("como_ler", "Como ler"), ds("site", "Site")],
+    "O que achamos em cada sociedade", (ds("sociedade", "Sociedade"), "Ascending"), larguras=[115, 190, 160, 460, 250], folga=1)
 
 # ---------- Residências
 pagina("residencias", "Residências", ["Não são todas as residências do país: a base traz só programas com bolsa do Ministério da Saúde. O painel do MEC de maio de 2026 conta 8.548 programas.",

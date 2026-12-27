@@ -345,7 +345,8 @@ Obtido em 25/12/2026 no site oficial do [Enare 2025/2026](https://enare2025-ebse
 - **Cidade:** é a da prática. Em 2026/2027 a fonte costuma dar a da sede; usamos a da edição anterior quando o hospital é o mesmo. Toda cidade foi conferida com o IBGE. Uma unidade em Araporã (MG) vinha com o estado da sede (GO). O Hospital Metropolitano (BA) vinha com uma mensagem de erro no lugar da cidade em 2025/2026; usamos Lauro de Freitas, do mapa oficial de 2026/2027.
 - **Mesmo nome, hospitais diferentes:** o São João Batista de Macaé (RJ) não é o de Volta Redonda (RJ). Ligar por nome e estado junta os dois; por isso o caso está escrito no código.
 - **Reserva militar:** 144 vagas em 2025/2026 e 136 em 2026/2027. A fonte conta à parte: não estão no total de vagas.
-- **Bônus:** 363 dos 5.303 aprovados na ampla têm nota com bônus, 170 deles por decisão judicial provisória (sub judice). Em 104 programas, a menor nota é só de quem tem bônus. O aviso é geral, sem marcar programas, para não apontar pessoas.
+- **Bônus:** 363 dos 5.303 aprovados na ampla têm nota com bônus, 170 deles por decisão judicial provisória (sub judice). Esses números vêm da coluna "Bonificação", que erra em poucas linhas. Pela conta da nota (final acima de 10 vezes a da prova), que os painéis usam, são 366, em 266 programas; em 111, a nota de corte é de quem teve bônus (em 8 deles, alguém sem bônus tirou a mesma nota). Na nota do último convocado, são 50 (3 com empate). Os painéis só marcam essas notas com asterisco. A lista já é pública. A decisão judicial continua só como aviso geral.
+- **Só MFC não dá para separar:** o item 10 do edital dá os mesmos 10% a quem concluiu residência em Medicina de Família e Comunidade e a quem participou do Provab, e a lista não diz qual.
 - **Um só aprovado:** em 630 programas a nota de corte é a de uma única pessoa. Ela já está na lista oficial, pública e com nome; mostramos só o valor, sem ligação com a pessoa.
 
 ## Convocados do cadastro reserva (Enare 2025/2026)
@@ -353,3 +354,11 @@ Obtido em 25/12/2026 no site oficial do [Enare 2025/2026](https://enare2025-ebse
 - **Script:** `scripts/convocados_reserva.py`. Os nomes dos arquivos no site trazem o nome das pessoas: leia só em pasta temporária e guarde só o total.
 - **Resultado:** 4.997 pessoas convocadas da reserva médica; nota do último convocado em 1.118 linhas. Regras e limites na aba "Como ler" da planilha.
 - **Nos painéis:** `scripts/ultimo_convocado.py` leva a nota a 1.062 programas (4.772 convocados). Ficam só na planilha as 55 linhas da Lista de Espera Nacional, sem local de prática, e Neurocirurgia na Universidade Federal do Paraná, sem vaga na tabela oficial.
+
+## Classificação das sociedades médicas
+- **Fonte:** site de cada sociedade, lido em 26/12/2026. Endereços, datas e modo de ler estão em `scripts/sociedades.py`; dúvidas de cada lista, em `dados/brutos/sociedades/*_fontes.md`.
+- **Resultado:** 72 linhas de sociedades e órgãos. Quatro publicam nota ou nível (CBR, SBA, SBCT e ABORL-CCF), 21 só dizem quem é credenciado, 5 têm lista informativa e 37 não têm lista que achássemos. Quatro sites não abriram para leitura automática e uma sociedade (SBR) proíbe coletar e republicar.
+- **Tabela:** 2.421 registros, 420 com nota ou nível. Os 5 "descredenciados" da SBD ficaram fora: o site os esconde na tela.
+- **Ligação com o Enare:** 87 programas (CBR 35, SBA 28, ABORL-CCF 19, SBCT 5), 85 com nota ou nível e 2 "não elegíveis em 2025" na SBA. Está em `ligacao_enare.csv`, escrita à mão por nome e cidade, só no programa principal. Na dúvida, vazio. O diretório de centros da SBA confirmou os hospitais que a lista chama pelo nome de uma pessoa.
+- **Limites:** as escalas não se comparam. A da ABORL-CCF é de novembro de 2023. Muitas listas não dizem a cidade ou o estado: aparece "Não informado".
+- **Licença:** nenhuma sociedade informa licença de reuso. Os dados ficam só no computador, fora do repositório.

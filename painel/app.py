@@ -71,7 +71,7 @@ def carregar():
 
 CURSOS, C2025, AREAS = carregar()
 FONTE_ENARE = ("Fontes: Ebserh e FGV, resultado final do Enare 2025/2026 (05/02/2026), convocações da lista de espera por instituição, tabela de vagas de 2025/2026 (22/01/2026) e mapa de vagas de 2026/2027, "
-               "obtidos em 25/12/2026. Elaboração própria, sem vínculo com a Ebserh, a FGV ou o Inep.")
+               "obtidos em 25/12/2026; classificação: sites do CBR, SBA, SBCT e ABORL-CCF, 26/12/2026. Elaboração própria, sem vínculo com a Ebserh, a FGV, o Inep ou as sociedades.")
 VALIDOS = CURSOS[CURSOS.pc_proficientes.notna()]
 BRASIL = 100 * VALIDOS.qt_proficientes.sum() / VALIDOS.qt_participantes.sum()
 
@@ -356,8 +356,10 @@ no teste estatístico; o resto é "perto".""")
 # ---------------------------------------------------------------- Residência (Enare)
 LEIA = """**Como ler.** A nota de corte é a menor nota de quem ocupou vaga da ampla concorrência depois da 3ª oportunidade de escolha.
 Depois dela, os hospitais chamam a lista de espera (cadastro reserva) para as vagas que sobram. Quem escolhe na 1ª ou na 2ª oportunidade garante a vaga; por isso, às vezes alguém com nota maior fica na espera.
-A escala vai de 0 a 1.000. A nota pode incluir o bônus previsto no edital, e parte dele depende de decisão judicial ainda provisória.
-"Vagas" inclui as cotas, mas não a reserva militar, que a fonte conta à parte; "aprovados" conta só a ampla concorrência. Com um só aprovado, a nota de corte é a dele.
+A escala vai de 0 a 1.000. "Vagas" inclui as cotas, mas não a reserva militar, que a fonte conta à parte; "aprovados" conta só a ampla concorrência. Com um só aprovado, a nota de corte é a dele.
+
+**Bônus de 10%.** O edital dá 10% a mais na nota a quem concluiu residência em Medicina de Família e Comunidade (MFC) ou participou do Provab. A lista oficial não diz qual dos dois, por isso não dá para separar só MFC.
+O asterisco (*) marca a nota que já inclui o bônus. Parte dos bônus vem de decisão judicial ainda provisória.
 
 **Último convocado.** É a menor nota entre as pessoas da ampla concorrência chamadas da lista de espera até 31/03/2026. Mostra até onde a fila andou.
 Convocado não é matriculado, e a nota de uma edição não prevê a da próxima. A nota do último pode ser maior que a de corte: quem foi aprovado na 1ª ou na 2ª oportunidade já tinha a vaga garantida.
@@ -365,8 +367,11 @@ Convocado não é matriculado, e a nota de uma edição não prevê a da próxim
 O traço (–) quer dizer que ninguém foi chamado ou que não há nota por essas regras.
 Decisões judiciais podem ter mudado algumas chamadas. As da Lista de Espera Nacional ficam fora, porque a fonte não diz o local de prática.
 
+**Classificação da sociedade.** Achamos nota ou nível em só 4 sociedades: CBR (radiologia), SBA (anestesiologia), SBCT (cirurgia torácica) e ABORL-CCF (otorrinolaringologia, de 2023).
+Cada uma mede de um jeito: não compare uma com a outra. Na SBA, o 4º quartil é o mais alto e o 1º, o mais baixo; "não elegível" quer dizer que o centro ainda não completou um ciclo de 3 anos, não que foi reprovado. O traço (–) quer dizer que a sociedade não classifica ou que não achamos o serviço com certeza; não é nota ruim. Veja a página "Sociedades médicas".
+
 **O que falta.** Seleções próprias, como USP e SUS-SP, não estão aqui. As notas das cotas ficaram fora: os grupos são pequenos e o dado é sensível."""
-ORDEM = "Ordem alfabética, de propósito: não é ranking. A nota não mede a qualidade do hospital nem do programa."
+ORDEM = "\\* Nota com bônus de 10% (MFC ou Provab). Ordem alfabética, de propósito: não é ranking. A nota não mede a qualidade do hospital nem do programa."
 
 
 @st.cache_data
@@ -383,12 +388,14 @@ def filtrar(d, **valores):
 
 def tabela_residencia(r, coluna, titulo, arquivo):
     """Uma linha por programa. coluna e titulo dizem quem oferece: o hospital ou a instituição."""
-    t = pd.DataFrame({"Especialidade": r.especialidade, titulo: r[coluna], "Nota de corte": r.nota_corte, "Último convocado": r.nota_ultimo, "Convocados": r.qt_convocados, "Cidade": r.municipio_uf, "Local de prática": r.cenario, "Tipo": r.tipo,
+    t = pd.DataFrame({"Especialidade": r.especialidade, titulo: r[coluna], "Nota de corte": r.nota_corte, "Bônus no corte": r.corte_bonus.map({1: "*", 0: ""}),
+                      "Último convocado": r.nota_ultimo, "Bônus no último": r.ultimo_bonus.map({1: "*", 0: ""}), "Convocados": r.qt_convocados, "Classificação da sociedade": r.classificacao_sociedade, "Cidade": r.municipio_uf, "Local de prática": r.cenario, "Tipo": r.tipo,
                       "Vagas": r.qt_vagas, "Aprovados na ampla": r.qt_ocupadas_ampla, "Lista de espera": r.qt_reserva, "Situação": r.situacao})
-    tela = t.assign(**{"Nota de corte": [s if pd.isna(n) else nota(n) for n, s in zip(r.nota_corte, r.situacao)],
-                       "Último convocado": ["–" if pd.isna(n) else nota(n) for n in r.nota_ultimo], "Convocados": ["–" if pd.isna(n) else mil(n) for n in r.qt_convocados]}).drop(columns="Situação")
+    tela = t.assign(**{"Nota de corte": [s if pd.isna(n) else nota(n) + b for n, b, s in zip(r.nota_corte, t["Bônus no corte"], r.situacao)],
+                       "Último convocado": ["–" if pd.isna(n) else nota(n) + b for n, b in zip(r.nota_ultimo, t["Bônus no último"])], "Convocados": ["–" if pd.isna(n) else mil(n) for n in r.qt_convocados], "Classificação da sociedade": r.classificacao_sociedade.fillna("–")}).drop(columns=["Situação", "Bônus no corte", "Bônus no último"])
     st.dataframe(tela, hide_index=True, width="stretch", column_config={titulo: st.column_config.TextColumn(width="medium"), "Local de prática": st.column_config.TextColumn(width="medium"), "Nota de corte": st.column_config.TextColumn(width=125, alignment="right"),
                  "Último convocado": st.column_config.TextColumn(width=125, alignment="right", help="Menor nota entre os chamados da lista de espera, só da ampla concorrência."),
+                 "Classificação da sociedade": st.column_config.TextColumn(width=175, help="Escalas diferentes: não compare uma sociedade com a outra. Na SBA, o 4º quartil é o mais alto. O traço não é nota ruim."),
                  "Convocados": st.column_config.TextColumn(width=95, alignment="right", help="Todos os chamados da lista de espera, também por cota e fora do prazo. Só aparece quando há nota do último.")})
     st.download_button("Baixar CSV", t.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"), arquivo, "text/csv")
 
@@ -420,9 +427,11 @@ def pagina_hospitais():
         g = r.groupby("hospital_local").nota_corte.agg(["min", "max", "count"]).reindex(h.hospital_local)
         t = pd.DataFrame({"Hospital": h.hospital.values, "Cidade": h.municipio_uf.values, "Menor corte": g["min"].values, "Maior corte": g["max"].values, "Com nota de corte": g["count"].fillna(0).astype(int).values,
                           "Vagas 2026/2027": v.groupby("hospital_local").qt_vagas.sum().reindex(h.hospital_local, fill_value=0).values, "Edições": h.edicoes.values})
-        st.dataframe(t.assign(**{x: t[x].map(nota) for x in ("Menor corte", "Maior corte")}), hide_index=True, width="stretch", column_config={
+        com = set(r[r.corte_bonus == 1][["hospital_local", "nota_corte"]].itertuples(index=False, name=None))
+        st.dataframe(t.assign(**{x: [nota(n) + "*" * ((k, n) in com) for k, n in zip(h.hospital_local, t[x])] for x in ("Menor corte", "Maior corte")}), hide_index=True, width="stretch", column_config={
             "Hospital": st.column_config.TextColumn(width="large"), "Menor corte": st.column_config.TextColumn(alignment="right"), "Maior corte": st.column_config.TextColumn(alignment="right")})
-        st.download_button("Baixar CSV", t.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"), "hospitais_enare.csv", "text/csv")
+        arq = t.assign(**{"Bônus no " + x.lower(): ["*" if (k, n) in com else "" for k, n in zip(h.hospital_local, t[x])] for x in ("Menor corte", "Maior corte")})
+        st.download_button("Baixar CSV", arq.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"), "hospitais_enare.csv", "text/csv")
         st.caption("Menor e maior corte juntam programas diferentes do mesmo hospital: escolha um hospital para ver cada um. " + ORDEM)
     else:
         antes, depois = (qual in set(t.hospital_local) for t in carregar_residencia()[:2])
@@ -472,6 +481,50 @@ def pagina_residencia():
     st.caption(ORDEM)
     st.markdown(LEIA)
     rodape(FONTE_ENARE)
+
+
+# ---------------------------------------------------------------- Sociedades médicas
+FONTE_SOC = "Fontes: site de cada sociedade, consultado em 26/12/2026; o endereço está na tabela. Elaboração própria, sem vínculo com as sociedades."
+
+
+@st.cache_data
+def carregar_sociedades():
+    return tuple(pd.read_parquet(PASTA / f"{n}.parquet") for n in ("classificacao_sociedades", "sociedades"))
+
+
+def pagina_sociedades():
+    st.title("Sociedades médicas")
+    st.write("O que cada sociedade de especialidade publica sobre os serviços que formam especialistas: nota, nível ou só o credenciamento.")
+    s, d = carregar_sociedades()
+    a, b = st.columns(2)
+    esp = a.selectbox("Especialidade", ["Todas"] + sorted(s.especialidade.unique(), key=sem_acento), key="s_esp")
+    soc = b.selectbox("Sociedade", ["Todas"] + sorted(filtrar(s, especialidade=esp).sociedade.unique(), key=sem_acento), key=f"s_soc_{esp}")
+    c, e, f = st.columns(3)
+    tipo = c.selectbox("O que publica", ["Todos"] + sorted(s.tipo.unique()), key="s_tipo")
+    uf = e.selectbox("Estado", ["Todos"] + sorted(s.uf.unique(), key=lambda u: (len(u) > 2, u)), key="s_uf", help="\"Não informado\": a lista da sociedade não diz o estado.")
+    busca = f.text_input("Hospital ou cidade", key="s_busca", placeholder="Digite parte do nome")
+    s = filtrar(s, especialidade=esp, sociedade=soc, tipo=tipo, uf=uf)
+    if busca.strip():
+        alvo = sem_acento(busca.strip())
+        s = s[[alvo in sem_acento(f"{n} {k}") for n, k in zip(s.servico, s.cidade)]]
+    m = st.columns(3)
+    m[0].metric("Registros", mil(len(s)), help="Um serviço pode aparecer mais de uma vez: por especialidade, tipo de curso ou lista.")
+    m[1].metric("Com nota ou nível", mil((s.tipo == "Com nota ou nível").sum()))
+    m[2].metric("Sociedades", mil(s.sociedade.nunique()))
+    if s.empty:
+        st.warning("Nenhum serviço combina com esses filtros.")
+    else:
+        t = pd.DataFrame({"Especialidade": s.especialidade, "Serviço": s.servico, "Classificação": s.classificacao, "Sociedade": s.sociedade, "Cidade": s.cidade, "Estado": s.uf, "O que é": s.tipo, "Data ou validade": s.vigencia, "Fonte": s.url})
+        st.dataframe(t, hide_index=True, width="stretch", column_config={"Serviço": st.column_config.TextColumn(width=330), "Classificação": st.column_config.TextColumn(width=210), "Fonte": st.column_config.LinkColumn(display_text="Abrir")})
+        st.caption("Ordem alfabética, de propósito: não é ranking.")
+    for x in filtrar(d, sociedade=soc)[lambda q: q.sociedade.isin(s.sociedade)].itertuples() if s.sociedade.nunique() <= 3 else ():
+        st.markdown(f"**{x.sociedade}.** {x.como_ler}")
+    st.markdown("""**Cuidados.** Cada sociedade usa uma escala própria: um "A" do CBR não vale o mesmo que um "A" da ABORL-CCF. "Credenciado" não é nota.
+Quem não aparece não foi mal avaliado: pode não ter se inscrito ou não ter o mínimo de participantes. Os nomes estão como na fonte.""")
+    st.subheader("O que achamos em cada sociedade")
+    st.dataframe(pd.DataFrame({"Sociedade": d.sociedade, "Especialidades": d.especialidades, "Resultado": d.resultado, "Como ler": d.como_ler, "Site": d.site}).sort_values("Sociedade", key=lambda q: q.map(sem_acento)), hide_index=True, width="stretch",
+                 column_config={"Como ler": st.column_config.TextColumn(width="large"), "Site": st.column_config.LinkColumn(display_text="Abrir")})
+    rodape(FONTE_SOC)
 
 
 # ---------------------------------------------------------------- Perguntas
@@ -542,7 +595,7 @@ def pagina_perguntas():
     for x in conversa:
         st.chat_message("user").write(x["pergunta"])
         with st.chat_message("assistant"):
-            st.write(x["texto"])
+            st.write(x["texto"].replace("*", "\\*"))      # o asterisco é a marca do bônus, não itálico
             for r in x["resultados"]:
                 mostrar(r)
     pedido = None
@@ -610,5 +663,6 @@ st.navigation([st.Page(pagina_brasil, title="Brasil", default=True),
                st.Page(pagina_curso, title="Meu curso", url_path="curso"), P_AREAS,
                *([st.Page(pagina_hospitais, title="Hospitais do Enare", url_path="hospitais"),
                   st.Page(pagina_residencia, title="Notas da residência", url_path="notas-da-residencia")] if consultas.TEM_ENARE else []),
+               *([st.Page(pagina_sociedades, title="Sociedades médicas", url_path="sociedades")] if consultas.TEM_SOCIEDADES else []),
                st.Page(pagina_perguntas, title="Perguntas", url_path="perguntas"),
                st.Page(pagina_metodo, title="Como ler", url_path="como-ler")], position="top").run()

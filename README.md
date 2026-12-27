@@ -1,9 +1,9 @@
 # Observatório Enamed
 
-Painel que ajuda coordenadores de cursos de medicina a entender o resultado no Enamed, com os dados públicos do Inep. Mostra também, na residência médica dos hospitais do Enare, a nota de corte e a nota do último convocado da lista de espera.
+Painel que ajuda coordenadores de cursos de medicina a entender o resultado no Enamed, com os dados públicos do Inep. Mostra também, na residência médica dos hospitais do Enare, a nota de corte e a nota do último convocado da lista de espera, e o que as sociedades médicas publicam sobre os serviços de formação.
 Projeto independente, sem vínculo com o Inep, a Ebserh ou a FGV.
 
-**Telas:** visão nacional, página do curso, diagnóstico por área, hospitais do Enare, notas da residência, perguntas e método.
+**Telas:** visão nacional, página do curso, diagnóstico por área, hospitais do Enare, notas da residência, sociedades médicas, perguntas e método.
 
 **Ferramentas:** Python, SQL (DuckDB), Streamlit, Altair, Power BI (Power Query e DAX) e API da Claude.
 
@@ -58,7 +58,10 @@ uv run --no-project --python 3.11 --with pymupdf --with pandas --with pyarrow --
 uv run --no-project --python 3.11 --with pymupdf --with pandas --with pyarrow --with openpyxl python scripts/convocados_reserva.py
 uv run --no-project --python 3.11 --with pymupdf --with pandas --with pyarrow --with openpyxl python scripts/ultimo_convocado.py
 uv run --no-project --python 3.11 --with pymupdf --with pandas --with pyarrow python scripts/vagas_enare.py
+uv run --no-project --python 3.11 --with pandas --with pyarrow python scripts/sociedades.py
 ```
+
+O último script precisa das listas das sociedades em `dados/brutos/sociedades`, copiadas à mão de cada site. Os endereços estão no próprio script. Ele também usa duas listas escritas à mão, que ficam fora do repositório.
 
 ## Assistente de perguntas
 A página **Perguntas** usa a Claude (modelo `claude-opus-5-6`). A IA não vê o banco nem faz contas: escolhe uma de sete consultas prontas e explica o resultado. Um número que não aparece nas consultas é barrado, mesmo que esteja na pergunta. A trava não confere a quem o número pertence; por isso a tela mostra sempre o trecho "Dos dados", escrito sem IA. Sem chave, a página funciona com as mesmas consultas, sem IA.
@@ -71,7 +74,7 @@ uv run --no-project --python 3.11 --with-requirements painel/requirements.txt py
 
 Esse teste não tem custo: confere as consultas com valores tirados das planilhas brutas e usa uma IA simulada. Com `--api`, faz 18 perguntas à IA de verdade e mede os acertos (pago). **Essa medição ainda não foi feita.**
 
-`powerbi/dados`, os três arquivos do Enare em `painel/dados` (`notas_residencia`, `vagas_enare_2026` e `hospitais_enare`) e os dois arquivos de convocados em `docs/pesquisa` ficam fora do repositório até as licenças serem confirmadas.
+`powerbi/dados`, os três arquivos do Enare em `painel/dados` (`notas_residencia`, `vagas_enare_2026` e `hospitais_enare`), os dois das sociedades (`classificacao_sociedades` e `sociedades`) e os dois arquivos de convocados em `docs/pesquisa` ficam fora do repositório até as licenças serem confirmadas.
 
 ## Como funciona
 `TXT e XLSX do Inep → DuckDB (bruto, tratado, análise) → 27 testes → Parquet agregado → Streamlit`
@@ -86,12 +89,14 @@ Esse teste não tem custo: confere as consultas com valores tirados das planilha
 - 2025 vem da planilha oficial atualizada em 07/07/2026. Três cursos não têm resultado publicado, dois deles por decisão judicial; o projeto não calcula valor no lugar. Os demais somam 67,6%, contra 66,9% divulgados. A causa da diferença é desconhecida.
 - Os painéis trazem os 352 cursos com concluintes em 2026. Ficam fora 36 cursos só com 4º ano e 11 que só aparecem em 2025.
 - Notas da residência: só do Enare 2025/2026 (1.952 programas); USP, SUS-SP e outras seleções próprias não entram. É a menor nota de quem ocupou vaga da ampla após a 3ª oportunidade.
-- A nota da residência pode incluir o bônus do edital, às vezes por decisão judicial provisória, e não mede a qualidade do hospital. Com um só aprovado, a nota de corte é a dele.
+- Bônus de 10%: vai para quem concluiu residência em Medicina de Família e Comunidade ou participou do Provab. A lista oficial não diz qual dos dois, e parte vem de decisão judicial provisória. O asterisco (*) marca a nota que já inclui o bônus.
+- Sociedades médicas: achamos nota ou nível em só 4 (CBR, SBA, SBCT e ABORL-CCF, esta de 2023). As escalas não se comparam. Dos 1.952 programas do Enare, 85 têm nota ou nível e 2 aparecem como "não elegível em 2025" (ainda sem um ciclo completo), ligados à mão; ficar sem não é nota ruim.
+- A nota da residência não mede a qualidade do hospital. Com um só aprovado, a nota de corte é a dele.
 - Nota do último convocado: em 1.062 programas, só da ampla concorrência e de chamadas até 31/03/2026. Convocado não é matriculado, e a nota não prevê a próxima edição. As 55 linhas da Lista de Espera Nacional e um programa sem vaga na tabela oficial ficam só na planilha de `docs/pesquisa`.
 - Hospitais do Enare: a edição 2026/2027 tem só as vagas, porque a seleção não terminou. O nome do hospital pode mudar de uma edição para outra: a lista tem 394 pares de nome e cidade, e 256 aparecem nas duas.
 - Não há ranking: em 329 de 342 cursos a faixa de incerteza alcança mais de um conceito.
 - Fonte dos dados do Enamed: [Inep](https://www.gov.br/inep/), microdados e planilhas de conceito de 2025 e 2026. O repositório traz só totais e estimativas por curso, não os arquivos originais. A licença de reuso ainda não foi confirmada com o Inep: consulte o instituto antes de um uso comercial.
 
 ## Versão em Power BI
-Tratamento em Power Query, modelo estrela, 58 medidas em DAX e oito páginas (Brasil, Faculdades, Mapa, Meu curso, Áreas, Hospitais Enare, Notas residência e Residências). Siga [powerbi/ROTEIRO.md](powerbi/ROTEIRO.md).
+Tratamento em Power Query, modelo estrela, 62 medidas em DAX e nove páginas (Brasil, Faculdades, Mapa, Meu curso, Áreas, Hospitais Enare, Notas residência, Sociedades e Residências). Siga [powerbi/ROTEIRO.md](powerbi/ROTEIRO.md).
 Conferência das contas: `uv run --no-project --python 3.11 --with pandas --with pyarrow --with openpyxl python scripts/testar_powerbi.py`

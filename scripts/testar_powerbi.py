@@ -57,9 +57,18 @@ ok("Enare: programas, instituições, vagas, aprovados, soma das notas", (len(nr
 ok("Enare: cada linha da tabela é um só programa", int(nr.duplicated(["especialidade", "instituicao", "cenario", "municipio_uf", "tipo"]).sum()), 0)
 ok("Enare: sem nota só quando ninguém foi aprovado na ampla", bool(((nr.nota_corte.isna()) == (nr.qt_ocupadas_ampla == 0)).all()), True)
 ok("Enare: nenhum dado de pessoa", (list(nr.columns), bool(nr.astype(str).apply(lambda s: s.str.contains(r"\d{12}|\d\d/\d\d/\d{4}")).any().any())),
-   ("edicao sg_uf municipio instituicao cenario tipo especialidade qt_vagas qt_vagas_ampla qt_reserva nota_corte qt_ocupadas_ampla situacao municipio_uf hospital hospital_local nota_ultimo qt_convocados".split(), False))
+   ("edicao sg_uf municipio instituicao cenario tipo especialidade qt_vagas qt_vagas_ampla qt_reserva nota_corte qt_ocupadas_ampla situacao corte_bonus municipio_uf hospital hospital_local nota_ultimo qt_convocados ultimo_bonus classificacao_sociedade".split(), False))
 ok("Enare: último convocado, programas, soma e convocados", (int(nr.nota_ultimo.notna().sum()), float(nr.nota_ultimo.sum()), int(nr.qt_convocados.sum())), (1062, 788549.0, 4772))
 ok("Enare: sem nota do último, os convocados também ficam vazios", bool((nr.nota_ultimo.isna() == nr.qt_convocados.isna()).all() and (nr.qt_convocados.dropna() <= nr.qt_reserva[nr.qt_convocados.notna()]).all()), True)
+ok("bônus: cortes e últimos com asterisco", [int(nr[q].sum()) for q in ("corte_bonus", "ultimo_bonus")] + [int(nr[nr[q].isna()][s].sum()) for q, s in (("nota_corte", "corte_bonus"), ("nota_ultimo", "ultimo_bonus"))], [111, 50, 0, 0])
+sc, sd = pd.read_csv(P/"dados/classificacao_sociedades.csv"), pd.read_csv(P/"dados/sociedades.csv")
+ok("sociedades: registros, com nota, lista de sociedades", (len(sc), int((sc.tipo == "Com nota ou nível").sum()), len(sd)), (2421, 420, 72))
+ok("sociedades: CBR em radiologia igual ao PDF oficial", sc[(sc.sociedade == "CBR") & (sc.especialidade == "Radiologia e Diagnóstico por Imagem") & (sc.tipo == "Com nota ou nível")].classificacao.value_counts().sort_index().tolist(), [47, 48, 45, 40])
+ok("sociedades: quartis da SBA iguais ao PDF oficial", sc[(sc.sociedade == "SBA") & (sc.tipo == "Com nota ou nível")].classificacao.value_counts().sort_index().tolist(), [30, 29, 29, 30])
+ok("sociedades: toda lista tem explicação e nada da SBR", (set(sc.sociedade) <= set(sd.sociedade), "SBR" in set(sc.sociedade), sc.isna().sum().sum()), (True, False, 0))
+ok("sociedades: programas ligados, sempre na especialidade certa", {a: sorted(set(g.especialidade)) + [len(g)] for a, g in nr[nr.classificacao_sociedade.notna()].groupby(nr.classificacao_sociedade.str.split(":").str[0])},
+   {"ABORL 2023": ["Otorrinolaringologia", 19], "CBR": ["Radiologia e Diagnóstico por Imagem", 35], "SBA": ["Anestesiologia", 28], "SBCT": ["Cirurgia Torácica", 5]})
+ok("sociedades: mesmos dados nos dois painéis", all(pd.read_csv(P/f"dados/{q}.csv").equals(pd.read_parquet(f"painel/dados/{q}.parquet").astype(pd.read_csv(P/f"dados/{q}.csv").dtypes)) for q in ("classificacao_sociedades", "sociedades")), True)
 pl = pd.read_excel("docs/pesquisa/nota_ultimo_convocado_2025_2026.xlsx", sheet_name="Por instituição"); pl = pl[~pl["Local de prática"].str.startswith("Lista de Espera Nacional")]
 par = lambda d, *c: sorted(zip(*(d[x] for x in c)))
 a_, b_ = par(pl, "Especialidade", "Tipo", "Instituição", "Convocados da reserva", "Nota do último convocado"), par(nr[nr.nota_ultimo.notna()], "especialidade", "tipo", "instituicao", "qt_convocados", "nota_ultimo")
@@ -91,7 +100,7 @@ for f in [*P.glob("consultas/*.pq"), P/"medidas.dax"]:
     ok(f"pares em {f.name}", all(s.count(i) == s.count(j) for i, j in ("()", "[]", "{}")) and t.count('"') % 2 == 0, True)
 d = (P/"medidas.dax").read_text(encoding="utf-8")
 col = {"fResultado": {"ano", "co_curso", "qt_inscritos", "qt_participantes", "qt_proficientes", "conceito", "situacao"}, "fArea": set(a.columns),
-       "dArea": {"nr_area", "no_area", "pc_brasil"}, "dHospital": set(hosp.columns), "dEspecialidade": {"especialidade"}, "fVagasEnare": set(vg.columns), "fNotaResidencia": set(nr.columns), "fResidencia": {*z.columns, "municipio_uf"}, "dCurso": {"co_curso", "latitude", "curso", "curso_curto", "municipio_uf", "conceito_2026", "no_categoria"}}
+       "dArea": {"nr_area", "no_area", "pc_brasil"}, "dHospital": set(hosp.columns), "dEspecialidade": {"especialidade"}, "fVagasEnare": set(vg.columns), "fNotaResidencia": set(nr.columns), "fSociedade": set(sc.columns), "dSociedade": set(sd.columns), "fResidencia": {*z.columns, "municipio_uf"}, "dCurso": {"co_curso", "latitude", "curso", "curso_curto", "municipio_uf", "conceito_2026", "no_categoria"}}
 ok("colunas citadas existem", [q for q in re.findall(r"\b(\w+)\[(\w+)\]", d) if q[1] not in col.get(q[0], set())], [])
 defin = set(re.findall(r"'_Medidas'\[([^\]]+)\]", d)); usadas = set(re.findall(r"(?<![\w'])\[([^\]]+)\]", d)) - {"esperado", "obtido"}
 ok("medidas citadas existem", sorted(usadas - defin), []); print(len(defin), "medidas")

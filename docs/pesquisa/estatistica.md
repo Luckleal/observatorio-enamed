@@ -183,7 +183,13 @@ Todo cartão de curso deve trazer fonte, ano, participantes, nível de confiabil
 ## Nota de corte da residência: o que se pode dizer
 - É a menor nota de quem ocupou vaga da ampla concorrência após a 3ª oportunidade. A lista de espera pode terminar com nota diferente.
 - Não é uma barreira exata, nem prevê a próxima edição. Não estime chance de aprovação.
-- Pode incluir bônus do edital. Compare programas da mesma especialidade e do mesmo tipo, nunca hospitais inteiros.
+- Pode incluir bônus de 10% do edital; o asterisco (*) marca essas notas. Compare programas da mesma especialidade e do mesmo tipo, nunca hospitais inteiros.
 - Menor e maior corte de um hospital juntam especialidades diferentes: descrevem o intervalo, não o hospital. Não faça média.
 - Não ligue a nota ao conceito da faculdade no Enamed: não há dado que una as duas coisas.
 - "Sem nota" não é zero e não entra em conta nenhuma.
+
+## Classificação das sociedades: o que se pode dizer
+- Cada sociedade mede uma coisa: o CBR, a média dos residentes na prova; a SBA, a posição do centro no relatório do ano; a SBCT e a ABORL-CCF, uma avaliação própria. Nunca junte nem compare as escalas.
+- As escalas do CBR e da SBA são relativas. Na SBA, sempre haverá cerca de um quarto dos centros embaixo; o CBR só diz que são quatro grupos em ordem decrescente. "D" ou "1º quartil" não quer dizer reprovado.
+- Sem classificação não é nota ruim. "Credenciado" não é nota.
+- Não cruze a classificação com a nota de corte para dizer que uma causa a outra.

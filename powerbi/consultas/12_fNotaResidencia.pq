@@ -4,13 +4,14 @@ let
     Fonte = Csv.Document(File.Contents(PastaProjeto & "dados\notas_residencia.csv"),
         [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
     Cabecalho = Table.PromoteHeaders(Fonte, [PromoteAllScalars = true]),
-    Vazios = Table.ReplaceValue(Cabecalho, "", null, Replacer.ReplaceValue, {"nota_corte", "nota_ultimo", "qt_convocados"}),
+    Vazios = Table.ReplaceValue(Cabecalho, "", null, Replacer.ReplaceValue, {"nota_corte", "nota_ultimo", "qt_convocados", "classificacao_sociedade"}),
     Tipos = Table.TransformColumnTypes(Vazios, {
         {"edicao", type text}, {"sg_uf", type text}, {"municipio", type text}, {"instituicao", type text}, {"cenario", type text}, {"tipo", type text},
         {"especialidade", type text}, {"qt_vagas", Int64.Type}, {"qt_vagas_ampla", Int64.Type}, {"qt_reserva", Int64.Type}, {"nota_corte", type number},
         {"qt_ocupadas_ampla", Int64.Type}, {"situacao", type text}, {"municipio_uf", type text},
         {"hospital", type text}, {"hospital_local", type text},
-        {"nota_ultimo", type number}, {"qt_convocados", Int64.Type}
+        {"corte_bonus", Int64.Type}, {"ultimo_bonus", Int64.Type},
+        {"nota_ultimo", type number}, {"qt_convocados", Int64.Type}, {"classificacao_sociedade", type text}
     }, "en-US")
 in
     Tipos

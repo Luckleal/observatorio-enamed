@@ -125,8 +125,9 @@ DEFINE
     // Menor nota de quem ocupou vaga da ampla concorrência. Também só responde com uma linha por vez.
     MEASURE '_Medidas'[Nota da residência] =
         IF(COUNTROWS(fNotaResidencia) = 1, MAX(fNotaResidencia[nota_corte]))
+    // Asterisco: a nota já inclui o bônus de 10% do edital (residência em MFC ou Provab; a lista não separa os dois).
     MEASURE '_Medidas'[Nota da residência mostrada] =
-        IF(COUNTROWS(fNotaResidencia) = 1, IF(ISBLANK([Nota da residência]), SELECTEDVALUE(fNotaResidencia[situacao]), FORMAT([Nota da residência], "0.00", "pt-BR")))
+        IF(COUNTROWS(fNotaResidencia) = 1, IF(ISBLANK([Nota da residência]), SELECTEDVALUE(fNotaResidencia[situacao]), FORMAT([Nota da residência], "0.00", "pt-BR") & IF(MAX(fNotaResidencia[corte_bonus]) = 1, "*")))
     MEASURE '_Medidas'[Programas no Enare] =
         COUNTROWS(fNotaResidencia)
     MEASURE '_Medidas'[Instituições no Enare] =
@@ -143,11 +144,20 @@ DEFINE
     MEASURE '_Medidas'[Nota do último convocado] =
         IF(COUNTROWS(fNotaResidencia) = 1, MAX(fNotaResidencia[nota_ultimo]))
     MEASURE '_Medidas'[Último convocado mostrado] =
-        IF(COUNTROWS(fNotaResidencia) = 1, IF(ISBLANK([Nota do último convocado]), "–", FORMAT([Nota do último convocado], "0.00", "pt-BR")))
+        IF(COUNTROWS(fNotaResidencia) = 1, IF(ISBLANK([Nota do último convocado]), "–", FORMAT([Nota do último convocado], "0.00", "pt-BR") & IF(MAX(fNotaResidencia[ultimo_bonus]) = 1, "*")))
     MEASURE '_Medidas'[Convocados da lista de espera] =
         IF(COUNTROWS(fNotaResidencia) = 1, IF(ISBLANK([Nota do último convocado]), "–", FORMAT(MAX(fNotaResidencia[qt_convocados]), "0")))
     MEASURE '_Medidas'[Com nota do último convocado] =
         COUNT(fNotaResidencia[nota_ultimo]) + 0
+    // Achamos nota ou nível em só 4 sociedades. Na SBA, o 4º quartil é o mais alto. O texto sempre traz a sigla: as escalas não se comparam.
+    MEASURE '_Medidas'[Classificação da sociedade] =
+        IF(COUNTROWS(fNotaResidencia) = 1, COALESCE(SELECTEDVALUE(fNotaResidencia[classificacao_sociedade]), "–"))
+    MEASURE '_Medidas'[Registros das sociedades] =
+        COUNTROWS(fSociedade) + 0
+    MEASURE '_Medidas'[Registros com nota ou nível] =
+        CALCULATE(COUNTROWS(fSociedade), KEEPFILTERS(fSociedade[tipo] = "Com nota ou nível")) + 0
+    MEASURE '_Medidas'[Sociedades na lista] =
+        DISTINCTCOUNT(fSociedade[sociedade]) + 0
     // Hospitais com programa em alguma das duas edições, com os filtros da tela.
     MEASURE '_Medidas'[Hospitais no Enare] =
         COUNTROWS(FILTER(dHospital, NOT ISEMPTY(RELATEDTABLE(fNotaResidencia)) || NOT ISEMPTY(RELATEDTABLE(fVagasEnare))))
@@ -157,12 +167,14 @@ DEFINE
     MEASURE '_Medidas'[Cortes do hospital] =
         VAR menor = MIN(fNotaResidencia[nota_corte])
         VAR maior = MAX(fNotaResidencia[nota_corte])
+        VAR marcaMenor = IF(CALCULATE(MAX(fNotaResidencia[corte_bonus]), KEEPFILTERS(fNotaResidencia[nota_corte] = menor)) = 1, "*")
+        VAR marcaMaior = IF(CALCULATE(MAX(fNotaResidencia[corte_bonus]), KEEPFILTERS(fNotaResidencia[nota_corte] = maior)) = 1, "*")
         RETURN SWITCH(TRUE(),
             NOT HASONEVALUE(dHospital[hospital_local]), "Escolha um hospital",
             ISEMPTY(fNotaResidencia), "Sem programa em 2025/2026",
             ISBLANK(menor), "Sem nota",
-            menor = maior, FORMAT(menor, "0.00", "pt-BR"),
-            FORMAT(menor, "0.00", "pt-BR") & " a " & FORMAT(maior, "0.00", "pt-BR"))
+            menor = maior, FORMAT(menor, "0.00", "pt-BR") & marcaMenor,
+            FORMAT(menor, "0.00", "pt-BR") & marcaMenor & " a " & FORMAT(maior, "0.00", "pt-BR") & marcaMaior)
 
     // ---------- Áreas (estimativa, 2026) ----------
     MEASURE '_Medidas'[% acertos] =
@@ -247,6 +259,14 @@ VAR Testes = UNION(
     ROW("teste", "Convocados nos programas com nota do último", "esperado", 4772, "obtido", SUM(fNotaResidencia[qt_convocados])),
     ROW("teste", "Último convocado de Clínica Médica na UFBA x 100", "esperado", 75000, "obtido",
         ROUND(CALCULATE([Nota do último convocado], fNotaResidencia[instituicao] = "Universidade Federal da Bahia", fNotaResidencia[especialidade] = "Clínica Médica") * 100, 0)),
+    ROW("teste", "Cortes com asterisco (bônus)", "esperado", 111, "obtido", COUNTROWS(FILTER(fNotaResidencia, RIGHT([Nota da residência mostrada], 1) = "*"))),
+    ROW("teste", "Últimos convocados com asterisco (bônus)", "esperado", 50, "obtido", COUNTROWS(FILTER(fNotaResidencia, RIGHT([Último convocado mostrado], 1) = "*"))),
+    ROW("teste", "Programas ligados a uma sociedade", "esperado", 87, "obtido", COUNTROWS(FILTER(fNotaResidencia, NOT ISBLANK(fNotaResidencia[classificacao_sociedade])))),
+    ROW("teste", "Registros das sociedades", "esperado", 2421, "obtido", [Registros das sociedades]),
+    ROW("teste", "Registros com nota ou nível", "esperado", 420, "obtido", [Registros com nota ou nível]),
+    ROW("teste", "Linhas da lista de sociedades", "esperado", 72, "obtido", COUNTROWS(dSociedade)),
+    ROW("teste", "Serviços de radiologia com A no CBR", "esperado", 47, "obtido",
+        COUNTROWS(FILTER(fSociedade, fSociedade[sociedade] = "CBR" && fSociedade[especialidade] = "Radiologia e Diagnóstico por Imagem" && fSociedade[classificacao] = "A"))),
     ROW("teste", "Hospitais no Enare, somando as duas edições", "esperado", 394, "obtido", [Hospitais no Enare]),
     ROW("teste", "Programas do Enare 2026/2027", "esperado", 2211, "obtido", COUNTROWS(fVagasEnare)),
     ROW("teste", "Vagas do Enare 2026/2027", "esperado", 8295, "obtido", [Vagas em 2026/2027]),

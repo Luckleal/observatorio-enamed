@@ -14,6 +14,7 @@ BASE = "https://storage.googleapis.com/website-enare-2025/assets/docs/"
 LISTAS = {"ad": ("cand-med-ad/terceira-janela-medica_acesso.pdf", "dda1f57ca7795df99468cea7811531e0fde46abcc44826cfe18f418b8fa49b0b"),
           "pre": ("cand-med/terceira-janela-medica.pdf", "d7d65eee46667a7df1b6020d1ca00fd34f5c8822dc5504db610fa684d02067bf")}
 PESSOA = re.compile(r"\d{12}\s.*?(\d{1,4},\d\d)\s+\d\d/\d\d/\d{4}\s+(Ampla|Reserva|PNP|PCD|Ind\w+|Quilombola)\b")
+PROVA = re.compile(r"\b\d{12}\s+(\d+[.,]\d+)\s")
 TIPO = re.compile(r"(ACESSO DIRETO|PRÉ-REQUISITO|ÁREA DE ATUAÇÃO|ANO ADICIONAL) - (.+)")
 
 
@@ -55,6 +56,12 @@ def arrumar(s):
     return s
 
 
+def tem_bonus(linha, final):
+    """A nota final é 10 vezes a da prova; acima disso, tem os 10% do edital (residência em MFC ou Provab: a lista não diz qual).
+    Vale a conta, e não a coluna "Bonificação", que erra em poucas linhas."""
+    return final > 10 * float(PROVA.search(linha)[1].replace(",", ".")) + 0.5
+
+
 def linhas(args):
     """Texto de cada linha da página, na ordem de leitura."""
     arquivo, inicio, fim = args
@@ -88,12 +95,13 @@ def ler(arquivo):
             m, campo = PESSOA.search(l), None
             assert m and prog and inst, "linha fora do formato esperado"
             pessoas += 1
-            saida.append((inst, cen, *prog, float(m[1].replace(",", ".")), m[2]))
+            final = float(m[1].replace(",", "."))
+            saida.append((inst, cen, *prog, final, m[2], tem_bonus(l, final)))
         elif campo:      # nome longo que continua na linha de baixo
             if campo == "i": inst += " " + l
             elif campo == "c": cen += " " + l
             else: prog = (prog[0], prog[1] + " " + l)
-    return pd.DataFrame(saida, columns=["inst", "cen", "tipo", "esp", "nota", "vaga"])
+    return pd.DataFrame(saida, columns=["inst", "cen", "tipo", "esp", "nota", "vaga", "bonus"])
 
 
 def main():
@@ -122,6 +130,8 @@ def main():
                          tipo=("Tipo de Residência", "first"), especialidade=("Especialidade", "first"), qt_vagas=("Vagas Ofertadas Total", "sum"), qt_vagas_ampla=("Vagas Ampla Concorrência", "sum"))
     r = x.groupby(k).agg(qt_reserva=("vaga", lambda s: int((s == "Reserva").sum())))
     r = r.join(x[x.vaga == "Ampla"].groupby(k).nota.agg(nota_corte="min", qt_ocupadas_ampla="size"))
+    ampla = x[x.vaga == "Ampla"]
+    r = r.join(ampla[ampla.bonus].groupby(k).nota.min().rename("com_bonus"))
     # Quando só o local de prática difere entre as duas fontes, liga pela instituição, pelo tipo e pela especialidade (par único dos dois lados)
     sem_r, sem_g = r[~r.index.isin(g.index)].reset_index(), g[~g.index.isin(r.index)].reset_index()
     par = sem_r.merge(sem_g, on=["k_inst", "k_tipo", "k_esp"], suffixes=("", "_g"))
@@ -133,7 +143,9 @@ def main():
     d["situacao"] = "Com nota"
     d.loc[d.nota_corte.isna(), "situacao"] = "Sem aprovado na ampla concorrência"
     d.loc[d.qt_reserva.isna(), "situacao"] = "Ninguém escolheu"
-    d[["qt_reserva", "qt_ocupadas_ampla"]] = d[["qt_reserva", "qt_ocupadas_ampla"]].fillna(0).astype(int)
+    inteiras = ["qt_reserva", "qt_ocupadas_ampla"]
+    d[inteiras] = d[inteiras].fillna(0).astype(int)
+    d["corte_bonus"] = (d.nota_corte == d.pop("com_bonus")).astype(int)      # 1 = alguém com essa nota teve bônus: vira asterisco na tela
     d = d.reset_index(drop=True)
     for c in ("instituicao", "cenario", "municipio", "especialidade"):
         d[c] = d[c].map(arrumar)

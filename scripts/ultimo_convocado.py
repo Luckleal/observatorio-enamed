@@ -7,7 +7,7 @@ import re
 import pandas as pd
 from notas_residencia import RAIZ, chave
 
-NOVAS = ["nota_ultimo", "qt_convocados"]
+NOVAS = ["nota_ultimo", "qt_convocados", "ultimo_bonus"]
 
 
 def main():
@@ -39,6 +39,7 @@ def main():
     assert ((corte == p["Corte na 3ª oportunidade"]) | (corte.isna() & p["Corte na 3ª oportunidade"].isna())).all(), "corte diferente"
     assert (r.qt_reserva.reindex(p.index) == p["Na reserva"]).all(), "reserva diferente"
     r["nota_ultimo"], r["qt_convocados"] = p["Nota do último convocado"].astype(float), p["Convocados da reserva"].astype("Int64")
+    r["ultimo_bonus"] = p["Bônus no último"].eq("*").reindex(r.index, fill_value=False).astype(int)
     r = r.drop(columns=k)
     assert r.nota_ultimo.dropna().between(500, 1000).all() and (r.nota_ultimo.isna() == r.qt_convocados.isna()).all()
     r.to_parquet(RAIZ / "painel/dados/notas_residencia.parquet", index=False)
